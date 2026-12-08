@@ -1,0 +1,16 @@
+<%- include('_top', { title: 'النشرة البريدية' }) %>
+<div class="pagehead"><h1>النشرة البريدية</h1></div>
+<div class="stats"><div class="stat"><strong><%= counts.active || 0 %></strong><span>مؤكَّد</span></div><div class="stat"><strong><%= counts.pending || 0 %></strong><span>بانتظار التأكيد</span></div><div class="stat"><strong><%= counts.unsubscribed || 0 %></strong><span>ألغى الاشتراك</span></div></div>
+<section class="panel"><h2>إرسال نشرة للمشتركين المؤكَّدين</h2>
+  <form method="post" action="/admin/subscribers/send" class="form" data-confirm="إرسال النشرة إلى <%= counts.active || 0 %> مشترك؟"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="ns">الموضوع</label><input id="ns" name="subject" required></div>
+    <div class="field"><label for="nb">النص</label><textarea id="nb" name="body" rows="6" required></textarea></div>
+    <button class="btn btn--primary" type="submit">إرسال</button></form></section>
+<form class="toolbar" method="get"><input type="search" name="q" value="<%= text %>" placeholder="بحث بالبريد" aria-label="بحث">
+  <select name="status" aria-label="الحالة"><option value="">الكل</option><option value="active"<% if (query.status === 'active') { %> selected<% } %>>مؤكَّد</option><option value="pending"<% if (query.status === 'pending') { %> selected<% } %>>بانتظار التأكيد</option><option value="unsubscribed"<% if (query.status === 'unsubscribed') { %> selected<% } %>>ألغى</option></select><button class="btn">تصفية</button></form>
+<table class="table"><thead><tr><th>البريد</th><th>الحالة</th><th>الاشتراك</th><th>التأكيد</th><th></th></tr></thead><tbody>
+<% rows.forEach(function(r){ %><tr><td><%= r.email %></td><td><%= { active: 'مؤكَّد', pending: 'بانتظار التأكيد', unsubscribed: 'ألغى' }[r.status] %></td><td class="small"><%= t.dateTime(r.created_at) %></td><td class="small"><%= t.dateTime(r.confirmed_at) || '—' %></td>
+  <td><form class="inline" method="post" action="/admin/subscribers/<%= r.id %>/delete" data-confirm="حذف المشترك؟"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn danger">حذف</button></form></td></tr><% }) %>
+</tbody></table>
+<%- include('_pager') %>
+<%- include('_bottom') %>

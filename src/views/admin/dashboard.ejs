@@ -1,0 +1,16 @@
+<%- include('_top', { title: 'لوحة القيادة' }) %>
+<h1>مرحبًا، <%= user.name %></h1>
+<% if (demo) { %><div class="alert alert--warn">تحتوي قاعدة البيانات على <%= demo %> مادة تجريبية. أزلها قبل الإطلاق بالأمر: <code>npm run demo:remove</code></div><% } %>
+<div class="stats">
+  <% Object.entries(STATUSES).forEach(function([k, l]){ %><a class="stat" href="/admin/articles?status=<%= k %>"><strong><%= counts[k] || 0 %></strong><span><%= l %></span></a><% }) %>
+  <% if (can('submissions.manage')) { %><a class="stat stat--alt" href="/admin/inbox?status=new"><strong><%= inbox %></strong><span>طلبات جديدة</span></a><% } %>
+  <a class="stat stat--alt" href="/admin/m/breaking"><strong><%= breaking %></strong><span>عاجل نشط</span></a>
+</div>
+<div class="cols">
+  <% if (can('article.review')) { %><section class="panel"><h2>بانتظار المراجعة</h2><%- include('_alist', { list: queue }) %></section><% } %>
+  <% if (can('article.publish')) { %><section class="panel"><h2>معتمدة وجاهزة للنشر</h2><%- include('_alist', { list: approved }) %></section><% } %>
+  <section class="panel"><h2>بحاجة إلى تعديلات</h2><%- include('_alist', { list: changes }) %></section>
+  <section class="panel"><h2>مجدولة</h2><%- include('_alist', { list: scheduled }) %></section>
+  <section class="panel"><h2>آخر موادي</h2><%- include('_alist', { list: mine }) %></section>
+</div>
+<%- include('_bottom') %>

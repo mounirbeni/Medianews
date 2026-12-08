@@ -1,0 +1,20 @@
+<% const v = typeof variant !== 'undefined' ? variant : 'row'; const st = typeof showType !== 'undefined' && showType; const noImg = typeof hideImage !== 'undefined' && hideImage; %>
+<article class="card card--<%= v %><%= a.type && ['opinion','column','editorial'].includes(a.type) ? ' card--opinion' : '' %>">
+  <% if (!noImg && a.image && v !== 'mini' && v !== 'text') { %>
+  <a class="card__img" href="<%= a.url %>" tabindex="-1" aria-hidden="true"><%- img(a.image, { sizes: v === 'lead' ? '(max-width: 900px) 100vw, 760px' : '(max-width: 600px) 100vw, 360px', eager: v === 'lead', alt: '' }) %>
+    <% if (['video','gallery','audio'].includes(a.type)) { %><span class="card__badge"><%= a.type === 'video' ? '▶ فيديو' : a.type === 'gallery' ? '◫ صور' : '♪ صوت' %></span><% } %>
+  </a>
+  <% } %>
+  <div class="card__body">
+    <div class="card__kicker">
+      <% if (st || a.type !== 'news') { %><span class="type type--<%= a.type %>"><%= TYPES[a.type] ? TYPES[a.type].label : a.type %></span><% } %>
+      <% if (a.section_name) { %><a href="/section/<%= a.section_slug %>"><%= a.section_name %></a><% } %>
+    </div>
+    <h3 class="card__title"><a href="<%= a.url %>"><%= a.title %></a></h3>
+    <% if (a.lead && (v === 'lead' || v === 'row')) { %><p class="card__lead"><%= a.lead %></p><% } %>
+    <div class="card__meta">
+      <% if (a.author_name && ['opinion','column','editorial'].includes(a.type)) { %><span><%= a.author_name %></span> · <% } %>
+      <time datetime="<%= a.published_at %>"><%= t.dateTime(a.published_at) %></time>
+    </div>
+  </div>
+</article>

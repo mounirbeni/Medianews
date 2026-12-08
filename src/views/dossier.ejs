@@ -1,0 +1,33 @@
+<%- include('partials/top') %>
+<div class="wrap page dossier">
+  <nav class="crumbs" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › <a href="/dossiers">الملفات المفتوحة</a></nav>
+  <header class="dossier__head">
+    <span class="badge <%= d.status === 'open' ? 'badge--live' : '' %>"><%= d.status === 'open' ? 'ملف مفتوح' : 'ملف مغلق' %></span>
+    <h1><%= d.title %></h1>
+    <p class="muted">آخر تحديث: <time datetime="<%= lastUpdate %>"><%= t.dateTime(lastUpdate) %></time></p>
+  </header>
+  <div class="article__grid">
+    <div class="article__main">
+      <% if (d.img_file) { %><figure class="article__figure"><%- img({ filename: d.img_file, variants: d.img_variants, alt: d.img_alt || '', width: d.width, height: d.height }, { sizes: '(max-width: 900px) 100vw, 760px', eager: true }) %></figure><% } %>
+      <section aria-labelledby="sum-h"><h2 id="sum-h">ملخص القضية</h2><div class="prose"><%- d.summary || '' %></div></section>
+      <section aria-labelledby="tl-h"><h2 id="tl-h">التسلسل الزمني</h2>
+        <% if (!events.length) { %><p class="muted">لم تُضف أحداث بعد.</p><% } %>
+        <ol class="chrono">
+        <% events.forEach(function(e){ %>
+          <li><time datetime="<%= e.event_date %>"><%= t.date(e.event_date + 'T12:00:00Z') %></time>
+            <div><strong><%= e.title %></strong><% if (e.description) { %><p><%= e.description %></p><% } %>
+              <% if (e.article_id && e.article_status === 'published') { %><a href="/news/<%= e.article_id %>-<%= encodeURIComponent(e.article_slug) %>">اقرأ: <%= e.article_title %></a><% } %>
+              <% if (e.url) { %> <a href="<%= e.url %>" rel="noopener">رابط</a><% } %>
+              <% if (e.doc_file) { %> <a href="/uploads/<%= e.doc_file %>">📄 <%= e.doc_title || 'وثيقة' %></a><% } %>
+            </div></li>
+        <% }) %>
+        </ol>
+      </section>
+    </div>
+    <aside class="article__aside"><div class="aside-box"><h2>مواد الملف</h2>
+      <% if (!items.length) { %><p class="muted">لا توجد مواد مرتبطة بعد.</p><% } %>
+      <% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'compact', showType: true }) %><% }) %>
+    </div></aside>
+  </div>
+</div>
+<%- include('partials/bottom') %>

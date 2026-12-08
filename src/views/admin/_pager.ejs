@@ -1,0 +1,1 @@
+<% if (pg && pg.pages > 1) { %><nav class="pager" aria-label="الصفحات"><% for (let i = 1; i <= pg.pages; i++) { if (i === pg.page) { %><span aria-current="page"><%= i %></span><% } else if (Math.abs(i - pg.page) < 5 || i === 1 || i === pg.pages) { %><a href="<%= qs({ page: i }) %>"><%= i %></a><% } } %></nav><% } %>

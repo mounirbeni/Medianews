@@ -1,0 +1,45 @@
+</main>
+<% if (settings.newsletter_enabled !== '0') { %>
+<section class="newsletter" aria-labelledby="nl-title">
+  <div class="wrap newsletter__in">
+    <div><h2 id="nl-title">النشرة البريدية</h2><p>أهم أخبار المغرب والعالم في بريدك كل صباح.</p></div>
+    <form action="/newsletter" method="post" class="newsletter__form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="hp" aria-hidden="true"><label>الموقع <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="sr" for="nl-email">بريدك الإلكتروني</label>
+      <input id="nl-email" type="email" name="email" required placeholder="بريدك الإلكتروني" autocomplete="email">
+      <button type="submit" class="btn">اشترك</button>
+    </form>
+  </div>
+</section>
+<% } %>
+<footer class="footer">
+  <div class="wrap footer__grid">
+    <div>
+      <a class="logo logo--light" href="/"><span class="logo__mbn">MBN</span><span class="logo__news">NEWS</span></a>
+      <p><%= settings.site_tagline %></p>
+      <p class="muted"><%= settings.address %><% if (settings.contact_email) { %> — <a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a><% } %></p>
+      <ul class="social">
+        <% [['social_facebook','فيسبوك'],['social_x','X'],['social_youtube','يوتيوب'],['social_instagram','إنستغرام']].forEach(function(s){ if (settings[s[0]]) { %><li><a href="<%= settings[s[0]] %>" rel="noopener" target="_blank"><%= s[1] %></a></li><% } }) %>
+      </ul>
+    </div>
+    <nav aria-label="الأقسام"><h2>الأقسام</h2><ul><% nav.forEach(function(s){ %><li><a href="<%= s.slug === 'regions' ? '/regions' : s.slug === 'media' ? '/media' : '/section/' + s.slug %>"><%= s.name %></a></li><% }) %></ul></nav>
+    <nav aria-label="الجريدة"><h2>الجريدة</h2><ul>
+      <% footerPages.forEach(function(p){ %><li><a href="/page/<%= p.slug %>"><%= p.title %></a></li><% }) %>
+    </ul></nav>
+    <nav aria-label="تواصل"><h2>تواصل معنا</h2><ul>
+      <li><a href="/contact">اتصل بنا</a></li><li><a href="/tip">أرسل معلومة</a></li><li><a href="/correction">طلب تصحيح</a></li>
+      <li><a href="/right-of-reply">حق الرد</a></li><li><a href="/advertise">الإعلانات والشراكات</a></li>
+      <% footerLinks.forEach(function(l){ %><li><a href="<%= l.url %>"><%= l.label %></a></li><% }) %>
+    </ul></nav>
+  </div>
+  <div class="wrap footer__bottom">© <%= new Date().getFullYear() %> MBNNEWS — <%= settings.footer_note %></div>
+</footer>
+<% if (settings.cookie_banner === '1') { %>
+<div class="cookie" id="cookie" hidden role="dialog" aria-live="polite" aria-label="ملفات تعريف الارتباط">
+  <p>نستعمل ملفات تعريف ارتباط ضرورية فقط لتشغيل الموقع. <a href="/page/cookies">اعرف المزيد</a></p>
+  <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
+</div>
+<% } %>
+</body>
+</html>

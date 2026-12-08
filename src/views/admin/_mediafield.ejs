@@ -1,0 +1,7 @@
+<% const m = mediaById(value); %>
+<div class="mediafield" data-kind="<%= kind %>">
+  <input type="hidden" name="<%= name %>" value="<%= value || '' %>"<% if (typeof formId !== 'undefined' && formId) { %> form="<%= formId %>"<% } %>>
+  <div class="mediafield__preview"><% if (m) { %><% if (m.kind === 'image') { %><img src="<%= thumbUrl(m, 320) %>" alt=""><% } %><span><%= m.title %></span><% } else { %><span class="muted">لا شيء</span><% } %></div>
+  <button type="button" class="btn btn--small" data-pick="<%= kind %>">اختيار من المكتبة</button>
+  <button type="button" class="btn btn--small btn--ghost" data-clear>إزالة</button>
+</div>

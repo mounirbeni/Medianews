@@ -1,0 +1,10 @@
+<%- include('_top', { title: 'سجل الإجراءات' }) %>
+<div class="pagehead"><h1>سجل الإجراءات</h1></div>
+<form class="toolbar" method="get"><input type="search" name="q" value="<%= text %>" placeholder="بحث…" aria-label="بحث">
+  <select name="entity" aria-label="الكيان"><option value="">الكل</option><% entities.forEach(function(e){ %><option value="<%= e %>"<% if (query.entity === e) { %> selected<% } %>><%= e %></option><% }) %></select><button class="btn">تصفية</button></form>
+<table class="table"><thead><tr><th>التاريخ</th><th>المستخدم</th><th>الإجراء</th><th>العنصر</th><th>تفاصيل</th></tr></thead><tbody>
+<% rows.forEach(function(l){ %><tr><td class="small nowrap"><%= t.dateTime(l.created_at) %></td><td><%= l.user_name || 'النظام' %></td><td><code><%= l.action %></code></td>
+  <td><% if (l.entity === 'article' && l.entity_id) { %><a href="/admin/articles/<%= l.entity_id %>/revisions"><%= l.entity %> #<%= l.entity_id %></a><% } else { %><%= l.entity %><%= l.entity_id ? ' #' + l.entity_id : '' %><% } %></td><td class="small"><%= l.details || '' %></td></tr><% }) %>
+</tbody></table>
+<%- include('_pager') %>
+<%- include('_bottom') %>

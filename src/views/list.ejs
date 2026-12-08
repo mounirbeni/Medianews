@@ -1,0 +1,66 @@
+<%- include('partials/top') %>
+<div class="wrap page">
+  <% if (typeof crumbs !== 'undefined' && crumbs.length) { %>
+  <nav class="crumbs" aria-label="مسار التصفح"><a href="/">الرئيسية</a><% crumbs.forEach(function(c){ %> › <a href="<%= c.url %>"><%= c.name %></a><% }) %></nav>
+  <% } %>
+  <header class="page__head">
+    <% if (typeof author !== 'undefined' && author) { %>
+      <div class="author-head">
+        <% if (author.photo_file) { %><%- img({ filename: author.photo_file, variants: author.photo_variants, alt: author.name }, { sizes: '120px', cls: 'avatar' }) %><% } %>
+        <div><h1><%= heading %></h1><% if (author.title) { %><p class="muted"><%= author.title %></p><% } %><% if (author.bio) { %><p><%= author.bio %></p><% } %></div>
+      </div>
+    <% } else { %>
+      <h1><%= heading %></h1>
+      <% if (typeof intro !== 'undefined' && intro) { %><p class="page__intro"><%= intro %></p><% } %>
+    <% } %>
+    <% if (typeof rss !== 'undefined' && rss) { %><a class="rss" href="<%= rss %>">RSS</a><% } %>
+  </header>
+
+  <% if (typeof children !== 'undefined' && children.length) { %>
+  <nav class="tabs" aria-label="الأقسام الفرعية">
+    <a href="/section/<%= parent ? parent.slug : section.slug %>"<% if (!parent) { %> aria-current="page"<% } %>>الكل</a>
+    <% children.forEach(function(c){ %><a href="/section/<%= c.slug %>"<% if (c.id === section.id) { %> aria-current="page"<% } %>><%= c.name %></a><% }) %>
+  </nav>
+  <% } %>
+
+  <% if (typeof mediaTabs !== 'undefined') { %>
+  <nav class="tabs" aria-label="نوع الوسائط">
+    <a href="/media"<% if (!mediaTabs.kind) { %> aria-current="page"<% } %>>الكل</a>
+    <% Object.entries(mediaTabs.kinds).forEach(function([k, l]){ %><a href="/media?kind=<%= k %>"<% if (mediaTabs.kind === k) { %> aria-current="page"<% } %>><%= l %></a><% }) %>
+  </nav>
+  <% } %>
+
+  <% if (typeof regionPicker !== 'undefined') { const rp = regionPicker; %>
+  <form class="filters" action="/regions" method="get">
+    <label>الجهة <select name="region" id="region-select" data-cities='<%- JSON.stringify(rp.regions.map(function(r){ return { slug: r.slug, cities: r.cities.map(function(c){ return [c.slug, c.name]; }) }; })).replace(/'/g, "&#39;") %>'>
+      <% rp.regions.forEach(function(r){ %><option value="<%= r.slug %>"<% if (r.id === rp.region.id) { %> selected<% } %>><%= r.name %></option><% }) %>
+    </select></label>
+    <label>المدينة <select name="city" id="city-select">
+      <option value="">كل المدن</option>
+      <% rp.regions.find(function(r){ return r.id === rp.region.id; }).cities.forEach(function(c){ %><option value="<%= c.slug %>"<% if (rp.city && rp.city.id === c.id) { %> selected<% } %>><%= c.name %></option><% }) %>
+    </select></label>
+    <button class="btn" type="submit">تغيير</button>
+  </form>
+  <% } %>
+
+  <% if (typeof filters !== 'undefined') { %>
+  <form class="filters" method="get" action="/latest">
+    <label>القسم <select name="section"><option value="">كل الأقسام</option>
+      <% filters.sections.forEach(function(s){ %><option value="<%= s.slug %>"<% if (filters.section === s.slug) { %> selected<% } %>><%= s.parent_id ? '— ' : '' %><%= s.name %></option><% }) %>
+    </select></label>
+    <label>التاريخ <input type="date" name="date" value="<%= filters.date %>"></label>
+    <button class="btn" type="submit">تصفية</button>
+    <% if (filters.section || filters.date) { %><a href="/latest">إلغاء التصفية</a><% } %>
+  </form>
+  <% } %>
+
+  <% if (!items.length) { %>
+    <div class="empty"><h2>لا توجد مواد هنا بعد</h2><p>لم تُنشر أي مادة تطابق هذه الصفحة حتى الآن. عد لاحقًا أو تصفح <a href="/latest">آخر الأخبار</a>.</p></div>
+  <% } else if (typeof grid !== 'undefined' && grid) { %>
+    <div class="grid grid--3"><% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'tile', showType: true }) %><% }) %></div>
+  <% } else { %>
+    <div class="list"><% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'row', showType: typeof showType !== 'undefined' && showType }) %><% }) %></div>
+  <% } %>
+  <%- include('partials/pagination') %>
+</div>
+<%- include('partials/bottom') %>

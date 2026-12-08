@@ -1,0 +1,227 @@
+'use strict';
+const express = require('express');
+const { q } = require('../db');
+const articles = require('../services/articles');
+const site = require('../services/site');
+const time = require('../lib/time');
+const { toInt, paginate, HttpError, stripHtml, truncate } = require('../lib/util');
+const { thumbUrl } = require('../lib/media');
+const config = require('../config');
+
+const router = express.Router();
+const PER_PAGE = 15;
+const notFound = (msg = 'الصفحة غير موجودة.') => new HttpError(404, msg);
+
+function pageList(req, filters, opts = {}) {
+  const page = toInt(req.query.page, 1);
+  const perPage = opts.perPage || PER_PAGE;
+  const total = articles.list(filters, { limit: 0 }).total;
+  const pg = paginate(total, page, perPage);
+  const items = articles.list(filters, { limit: perPage, offset: pg.offset }).items;
+  return { items, pg };
+}
+
+
+
+// ---------- Home ----------
+router.get('/', (req, res) => {
+  const s = res.locals.settings;
+  res.locals.meta = { title: `${config.siteName} — ${s.site_tagline}`, description: s.site_description, canonical: '/', type: 'website' };
+  res.render('home', { blocks: site.homepage(), regions: q.all('SELECT * FROM regions ORDER BY position, id') });
+});
+
+// ---------- Latest ----------
+router.get('/latest', (req, res) => {
+  const sections = q.all('SELECT id, name, slug, parent_id FROM sections WHERE active = 1 ORDER BY position, id');
+  const f = {};
+  const sec = sections.find((x) => x.slug === req.query.section);
+  if (sec) f.sectionId = sec.id;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '')) {
+    const [y, m, d] = req.query.date.split('-').map(Number);
+    [f.from, f.to] = time.localRange(y, m, d);
+  }
+  const { items, pg } = pageList(req, f);
+  res.locals.meta = { title: 'آخر الأخبار', description: 'آخر الأخبار المنشورة على MBNNEWS بترتيب النشر.', canonical: '/latest' };
+  res.render('list', { heading: 'آخر الأخبار', intro: null, items, pg, filters: { sections, section: req.query.section || '', date: req.query.date || '' }, rss: '/rss.xml' });
+});
+
+// ---------- Section ----------
+router.get('/section/:slug', (req, res, next) => {
+  const sec = q.get('SELECT * FROM sections WHERE slug = ? AND active = 1', req.params.slug);
+  if (!sec) return next(notFound('القسم غير موجود.'));
+  const parent = sec.parent_id ? q.get('SELECT * FROM sections WHERE id = ?', sec.parent_id) : null;
+  const children = q.all('SELECT * FROM sections WHERE parent_id = ? AND active = 1 ORDER BY position, id', parent ? parent.id : sec.id);
+  const { items, pg } = pageList(req, { sectionId: sec.id });
+  res.locals.meta = { title: sec.name, description: sec.description || `أخبار ${sec.name} على MBNNEWS`, canonical: `/section/${sec.slug}${pg.page > 1 ? `?page=${pg.page}` : ''}` };
+  res.render('list', { heading: sec.name, intro: sec.description, items, pg, section: sec, parent, children, rss: `/section/${sec.slug}/rss.xml`,
+    crumbs: parent ? [{ name: parent.name, url: `/section/${parent.slug}` }] : [] });
+});
+
+// ---------- Regions ----------
+function regionsWithCities() {
+  const regions = q.all('SELECT * FROM regions ORDER BY position, id');
+  const cities = q.all('SELECT * FROM cities ORDER BY position, name');
+  for (const r of regions) r.cities = cities.filter((c) => c.region_id === r.id);
+  return regions;
+}
+router.get('/regions', (req, res) => {
+  if (req.query.region) return res.redirect(`/region/${encodeURIComponent(req.query.region)}${req.query.city ? `/${encodeURIComponent(req.query.city)}` : ''}`);
+  res.locals.meta = { title: 'الجهات', description: 'أخبار جهات المغرب الاثنتي عشرة ومدنها.', canonical: '/regions' };
+  const regions = regionsWithCities();
+  for (const r of regions) r.latest = articles.latest(3, { regionId: r.id });
+  res.render('regions', { regions });
+});
+router.get('/region/:slug{/:city}', (req, res, next) => {
+  const region = q.get('SELECT * FROM regions WHERE slug = ?', req.params.slug);
+  if (!region) return next(notFound('الجهة غير موجودة.'));
+  let city = null;
+  if (req.params.city) {
+    city = q.get('SELECT * FROM cities WHERE slug = ? AND region_id = ?', req.params.city, region.id);
+    if (!city) return next(notFound('المدينة غير موجودة.'));
+  }
+  const { items, pg } = pageList(req, city ? { cityId: city.id } : { regionId: region.id });
+  const heading = city ? `${city.name} — ${region.name}` : `جهة ${region.name}`;
+  res.locals.meta = { title: heading, description: `آخر أخبار ${heading}`, canonical: `/region/${region.slug}${city ? `/${city.slug}` : ''}` };
+  res.render('list', { heading, items, pg, regionPicker: { regions: regionsWithCities(), region, city }, crumbs: [{ name: 'الجهات', url: '/regions' }] });
+});
+
+// ---------- Article ----------
+function renderArticle(req, res, a, { preview = false } = {}) {
+  const isOpinion = articles.OPINION_TYPES.includes(a.type);
+  const desc = a.seo_description || a.lead || truncate(stripHtml(a.body), 200);
+  const img = a.image ? `${config.siteUrl}${thumbUrl(a.image, 1200)}` : null;
+  const jsonld = {
+    '@context': 'https://schema.org',
+    '@type': isOpinion ? 'OpinionNewsArticle' : a.type === 'video' ? 'NewsArticle' : 'NewsArticle',
+    headline: a.title.slice(0, 110),
+    description: desc,
+    mainEntityOfPage: `${config.siteUrl}${a.url}`,
+    datePublished: a.published_at,
+    dateModified: a.content_updated_at || a.published_at,
+    inLanguage: 'ar-MA',
+    articleSection: a.section_name || undefined,
+    keywords: a.tags.map((t) => t.name).join(', ') || undefined,
+    image: img ? [img] : undefined,
+    author: a.author ? [{ '@type': 'Person', name: a.author.name, url: `${config.siteUrl}/author/${a.author.slug}` }] : [{ '@type': 'Organization', name: config.siteName }],
+    publisher: { '@type': 'NewsMediaOrganization', name: config.siteName, url: config.siteUrl, logo: { '@type': 'ImageObject', url: `${config.siteUrl}/static/img/logo.png` } },
+  };
+  res.locals.meta = {
+    title: a.seo_title || a.title, description: desc, canonical: a.url, type: 'article', image: img,
+    published: a.published_at, modified: a.content_updated_at, section: a.section_name, tags: a.tags.map((t) => t.name),
+    jsonld, noindex: preview,
+  };
+  if (preview) res.set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'private, no-store');
+  res.render('article', { a, related: a.status === 'published' ? articles.related(a) : [], preview, isOpinion });
+}
+router.get('/news/:idslug', (req, res, next) => {
+  const m = /^(\d+)(?:-(.*))?$/.exec(req.params.idslug);
+  if (!m) return next();
+  const a = articles.getFull(Number(m[1]));
+  if (!a || a.status !== 'published') return next(notFound('المادة غير موجودة أو لم تعد متاحة.'));
+  if ((m[2] || '') !== a.slug) return res.redirect(301, a.url);
+  renderArticle(req, res, a);
+});
+
+// ---------- Content types ----------
+router.get('/type/:slug', (req, res, next) => {
+  const type = articles.typeBySlug(req.params.slug);
+  if (!type) return next(notFound());
+  const types = type === 'opinion' ? articles.OPINION_TYPES : [type];
+  const { items, pg } = pageList(req, { types });
+  const def = articles.TYPES[type];
+  res.locals.meta = { title: def.plural, description: `${def.plural} — MBNNEWS`, canonical: `/type/${def.slug}` };
+  res.render('list', { heading: def.plural, items, pg, showType: true });
+});
+
+// ---------- Media archive ----------
+router.get('/media', (req, res) => {
+  const kinds = { video: 'فيديو', gallery: 'صور', audio: 'صوت' };
+  const kind = kinds[req.query.kind] ? req.query.kind : null;
+  const { items, pg } = pageList(req, { types: kind ? [kind] : articles.MEDIA_TYPES }, { perPage: 18 });
+  res.locals.meta = { title: 'ميديا', description: 'أرشيف الفيديو والصور والمواد الصوتية.', canonical: `/media${kind ? `?kind=${kind}` : ''}` };
+  res.render('list', { heading: 'ميديا', items, pg, mediaTabs: { kinds, kind }, grid: true });
+});
+
+// ---------- Author / Tag ----------
+router.get('/author/:slug', (req, res, next) => {
+  const au = q.get('SELECT au.*, m.filename AS photo_file, m.variants AS photo_variants, m.alt AS photo_alt FROM authors au LEFT JOIN media m ON m.id = au.photo_id WHERE au.slug = ?', req.params.slug);
+  if (!au) return next(notFound('الكاتب غير موجود.'));
+  const { items, pg } = pageList(req, { authorId: au.id });
+  res.locals.meta = { title: au.name, description: au.bio ? truncate(au.bio, 180) : `مقالات ${au.name} على MBNNEWS`, canonical: `/author/${au.slug}`, type: 'profile' };
+  res.render('list', { heading: au.name, items, pg, author: au, showType: true });
+});
+router.get('/tag/:slug', (req, res, next) => {
+  const tag = q.get('SELECT * FROM tags WHERE slug = ?', req.params.slug);
+  if (!tag) return next(notFound('الوسم غير موجود.'));
+  const { items, pg } = pageList(req, { tagId: tag.id });
+  res.locals.meta = { title: `#${tag.name}`, description: tag.description || `كل ما نشرته MBNNEWS حول ${tag.name}`, canonical: `/tag/${tag.slug}` };
+  res.render('list', { heading: `وسم: ${tag.name}`, intro: tag.description, items, pg, showType: true });
+});
+
+// ---------- Search ----------
+router.get('/search', (req, res) => {
+  const text = String(req.query.q || '').trim().slice(0, 200);
+  const sections = q.all('SELECT id, name, slug, parent_id FROM sections WHERE active = 1 ORDER BY position, id');
+  const regions = q.all('SELECT id, name, slug FROM regions ORDER BY position, id');
+  const f = { sort: req.query.sort === 'latest' ? 'latest' : 'relevance' };
+  const sec = sections.find((s) => s.slug === req.query.section); if (sec) f.sectionId = sec.id;
+  const reg = regions.find((r) => r.slug === req.query.region); if (reg) f.regionId = reg.id;
+  if (articles.TYPES[req.query.type]) f.types = [req.query.type];
+  const periods = { day: 1, week: 7, month: 30, year: 365 };
+  if (periods[req.query.period]) f.from = new Date(Date.now() - periods[req.query.period] * 864e5).toISOString();
+  let items = []; let pg = paginate(0, 1, PER_PAGE);
+  if (text) {
+    const total = articles.search(text, f, { limit: 0 }).total;
+    pg = paginate(total, toInt(req.query.page, 1), PER_PAGE);
+    items = articles.search(text, f, { limit: PER_PAGE, offset: pg.offset }).items;
+  }
+  res.locals.meta = { title: text ? `نتائج البحث: ${text}` : 'البحث', canonical: '/search', noindex: true };
+  res.render('search', { text, items, pg, sections, regions, sel: { section: req.query.section || '', region: req.query.region || '', type: req.query.type || '', period: req.query.period || '', sort: f.sort } });
+});
+
+// ---------- Archive by date ----------
+router.get('/archive{/:y}{/:m}{/:d}', (req, res, next) => {
+  for (const k of ['y', 'm', 'd']) if (req.params[k] !== undefined && !/^\d{1,4}$/.test(req.params[k])) return next(notFound());
+  const y = toInt(req.params.y); const m = toInt(req.params.m); const d = toInt(req.params.d);
+  if ((m && (m < 1 || m > 12)) || (d && (d < 1 || d > 31))) return next(notFound());
+  res.locals.meta = { title: 'الأرشيف', description: 'أرشيف أخبار MBNNEWS حسب السنة والشهر واليوم.', canonical: req.path };
+  const pub = q.all("SELECT published_at FROM articles WHERE status = 'published' ORDER BY published_at DESC").map((r) => time.localParts(r.published_at));
+  const years = [...new Set(pub.map((p) => +p.year))];
+  if (!y) return res.render('archive', { years, y, m, d, months: [], days: [], items: null, pg: null });
+  const months = [...new Set(pub.filter((p) => +p.year === y).map((p) => +p.month))].sort((a, b) => a - b);
+  const days = m ? [...new Set(pub.filter((p) => +p.year === y && +p.month === m).map((p) => +p.day))].sort((a, b) => a - b) : [];
+  const [from, to] = time.localRange(y, m, d);
+  const { items, pg } = pageList(req, { from, to }, { perPage: 30 });
+  res.render('archive', { years, y, m, d, months, days, items, pg });
+});
+
+// ---------- Dossiers ----------
+router.get('/dossiers', (req, res) => {
+  const dossiers = q.all(`SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt FROM dossiers d
+    LEFT JOIN media m ON m.id = d.image_id WHERE d.published = 1 ORDER BY d.status = 'open' DESC, d.position, d.updated_at DESC`);
+  res.locals.meta = { title: 'الملفات المفتوحة', description: 'متابعة القضايا الكبرى بتسلسلها الزمني ووثائقها.', canonical: '/dossiers' };
+  res.render('dossiers', { dossiers });
+});
+router.get('/dossier/:slug', (req, res, next) => {
+  const d = q.get('SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt, m.width, m.height FROM dossiers d LEFT JOIN media m ON m.id = d.image_id WHERE d.slug = ? AND d.published = 1', req.params.slug);
+  if (!d) return next(notFound('الملف غير موجود.'));
+  const events = q.all(`SELECT e.*, a.title AS article_title, a.slug AS article_slug, a.status AS article_status, md.filename AS doc_file, md.title AS doc_title
+    FROM dossier_events e LEFT JOIN articles a ON a.id = e.article_id LEFT JOIN media md ON md.id = e.document_id
+    WHERE e.dossier_id = ? ORDER BY e.event_date DESC, e.id DESC`, d.id);
+  const items = q.all(`${articles.CARD_SELECT} JOIN dossier_articles da ON da.article_id = a.id WHERE da.dossier_id = ? AND a.status = 'published' ORDER BY a.published_at DESC LIMIT 50`, d.id).map(articles.card);
+  const lastUpdate = [d.updated_at, ...items.map((i) => i.published_at)].sort().pop();
+  res.locals.meta = { title: d.title, description: truncate(stripHtml(d.summary), 200), canonical: `/dossier/${d.slug}`, image: d.img_file ? `${config.siteUrl}/uploads/${d.img_file}` : null };
+  res.render('dossier', { d, events, items, lastUpdate });
+});
+
+// ---------- Static pages ----------
+router.get('/page/:slug', (req, res, next) => {
+  const p = q.get('SELECT * FROM pages WHERE slug = ?', req.params.slug);
+  if (!p) return next(notFound());
+  res.locals.meta = { title: p.title, description: truncate(stripHtml(p.body), 180), canonical: `/page/${p.slug}` };
+  const authors = p.slug === 'editorial-team' ? q.all('SELECT * FROM authors ORDER BY name') : null;
+  res.render('page', { p, authors });
+});
+
+module.exports = router;
+module.exports.renderArticle = renderArticle;

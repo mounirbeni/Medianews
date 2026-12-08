@@ -1,0 +1,15 @@
+<%- include('partials/top') %>
+<div class="wrap page">
+  <nav class="crumbs" aria-label="مسار التصفح"><a href="/">الرئيسية</a> › <a href="/archive">الأرشيف</a><% if (y) { %> › <a href="/archive/<%= y %>"><%= y %></a><% } %><% if (m) { %> › <a href="/archive/<%= y %>/<%= m %>"><%= t.monthName(m) %></a><% } %><% if (d) { %> › <%= d %><% } %></nav>
+  <header class="page__head"><h1>الأرشيف<% if (d) { %>: <%= d %> <%= t.monthName(m) %> <%= y %><% } else if (m) { %>: <%= t.monthName(m) %> <%= y %><% } else if (y) { %>: <%= y %><% } %></h1></header>
+  <% if (!years.length) { %><div class="empty"><p>لا توجد مواد منشورة بعد.</p></div><% } %>
+  <nav class="archive-nav" aria-label="السنوات"><% years.forEach(function(yy){ %><a href="/archive/<%= yy %>"<% if (yy === y) { %> aria-current="page"<% } %>><%= yy %></a><% }) %></nav>
+  <% if (months.length) { %><nav class="archive-nav" aria-label="الأشهر"><% months.forEach(function(mm){ %><a href="/archive/<%= y %>/<%= mm %>"<% if (mm === m) { %> aria-current="page"<% } %>><%= t.monthName(mm) %></a><% }) %></nav><% } %>
+  <% if (days.length) { %><nav class="archive-nav archive-nav--days" aria-label="الأيام"><% days.forEach(function(dd){ %><a href="/archive/<%= y %>/<%= m %>/<%= dd %>"<% if (dd === d) { %> aria-current="page"<% } %>><%= dd %></a><% }) %></nav><% } %>
+  <% if (items) { %>
+    <% if (!items.length) { %><div class="empty"><p>لا توجد مواد في هذه الفترة.</p></div><% } else { %>
+    <div class="list"><% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'row', showType: true }) %><% }) %></div>
+    <%- include('partials/pagination') %><% } %>
+  <% } %>
+</div>
+<%- include('partials/bottom') %>

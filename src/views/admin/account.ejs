@@ -1,0 +1,11 @@
+<%- include('_top', { title: 'حسابي' }) %>
+<div class="pagehead"><h1>حسابي</h1></div>
+<section class="panel"><p><strong><%= user.name %></strong> — <%= user.email %> — <%= ROLES[user.role].label %></p>
+<h2>تغيير كلمة المرور</h2>
+<% if (error) { %><div class="alert alert--error" role="alert"><%= error %></div><% } %>
+<form method="post" action="/admin/account" class="form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="cur">كلمة المرور الحالية</label><input id="cur" type="password" name="current" required autocomplete="current-password"></div>
+  <div class="field"><label for="np">كلمة المرور الجديدة</label><input id="np" type="password" name="password" required autocomplete="new-password" minlength="10"></div>
+  <div class="field"><label for="cp">تأكيد كلمة المرور</label><input id="cp" type="password" name="confirm" required autocomplete="new-password"></div>
+  <button class="btn btn--primary" type="submit">تغيير</button></form></section>
+<%- include('_bottom') %>

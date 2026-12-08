@@ -1,0 +1,30 @@
+<%- include('_top', { title: m.title }) %>
+<div class="pagehead"><h1><%= m.title %></h1><a href="/admin/media">← المكتبة</a></div>
+<div class="cols">
+  <section class="panel">
+    <% if (m.kind === 'image') { %><img class="media-preview" src="<%= thumbUrl(m, 1024) %>" alt="<%= m.alt || '' %>">
+    <% } else if (m.kind === 'video') { %><video class="media-preview" controls src="<%= mediaUrl(m) %>"></video>
+    <% } else if (m.kind === 'audio') { %><audio controls src="<%= mediaUrl(m) %>"></audio>
+    <% } else { %><p><a href="<%= mediaUrl(m) %>" target="_blank">فتح الملف ↗</a></p><% } %>
+    <dl class="meta">
+      <dt>النوع</dt><dd><%= KINDS[m.kind] %> (<%= m.mime %>)</dd><dt>الحجم</dt><dd><%= Math.round(m.size / 1024) %> ك.ب<% if (m.width) { %> — <%= m.width %>×<%= m.height %><% } %></dd>
+      <dt>الرابط</dt><dd><input readonly value="<%= mediaUrl(m) %>" dir="ltr" aria-label="رابط الملف"></dd>
+      <dt>رفع بواسطة</dt><dd><%= m.uploader || '—' %> — <%= t.dateTime(m.created_at) %></dd>
+    </dl>
+  </section>
+  <section class="panel">
+    <form method="post" action="/admin/media/<%= m.id %>" class="form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field"><label for="title">العنوان</label><input id="title" name="title" value="<%= m.title || '' %>"></div>
+      <div class="field"><label for="alt">النص البديل</label><input id="alt" name="alt" value="<%= m.alt || '' %>"></div>
+      <div class="field"><label for="description">الوصف / التعليق</label><textarea id="description" name="description" rows="3"><%= m.description || '' %></textarea></div>
+      <div class="field"><label for="source">المصدر</label><input id="source" name="source" value="<%= m.source || '' %>"></div>
+      <div class="field"><label for="rights_holder">صاحب الحقوق</label><input id="rights_holder" name="rights_holder" value="<%= m.rights_holder || '' %>"></div>
+      <button class="btn btn--primary" type="submit">حفظ</button>
+    </form>
+    <h3>مستعمل في</h3>
+    <% if (!usage.length) { %><p class="muted">غير مستعمل في أي مادة.</p><% } else { %><ul><% usage.forEach(function(a){ %><li><a href="/admin/articles/<%= a.id %>/edit"><%= a.title %></a> <span class="status status--<%= a.status %>"><%= STATUSES[a.status] %></span></li><% }) %></ul><% } %>
+    <% if (can('media.manage')) { %><form method="post" action="/admin/media/<%= m.id %>/delete" data-confirm="حذف الملف نهائيًا؟<%= usage.length ? ' الملف مستعمل في مواد!' : '' %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn danger" type="submit">حذف الملف</button></form><% } %>
+  </section>
+</div>
+<%- include('_bottom') %>

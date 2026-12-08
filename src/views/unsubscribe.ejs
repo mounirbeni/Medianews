@@ -1,0 +1,12 @@
+<%- include('partials/top') %>
+<div class="wrap page page--narrow">
+  <div class="msg">
+    <h1>إلغاء الاشتراك في النشرة</h1>
+    <% if (sub.status === 'unsubscribed') { %><p>هذا البريد غير مشترك حاليًا.</p><a class="btn" href="/">الرئيسية</a>
+    <% } else { %>
+    <p>هل تريد إلغاء اشتراك <strong><%= sub.email %></strong> في نشرة MBNNEWS؟</p>
+    <form method="post" action="/newsletter/unsubscribe/<%= sub.token %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn" type="submit">تأكيد إلغاء الاشتراك</button></form>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/bottom') %>

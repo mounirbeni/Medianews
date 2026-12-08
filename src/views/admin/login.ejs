@@ -1,0 +1,13 @@
+<%- include('_top', { title: 'تسجيل الدخول' }) %>
+<div class="login">
+  <h1 class="brand brand--big">MBN<span>NEWS</span></h1>
+  <p>دخول طاقم التحرير</p>
+  <% if (error) { %><div class="alert alert--error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/admin/login" class="form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="next" value="<%= next %>">
+    <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" type="email" name="email" value="<%= email %>" required autocomplete="username" autofocus></div>
+    <div class="field"><label for="password">كلمة المرور</label><input id="password" type="password" name="password" required autocomplete="current-password"></div>
+    <button class="btn btn--primary" type="submit">دخول</button>
+  </form>
+</div>
+<%- include('_bottom') %>

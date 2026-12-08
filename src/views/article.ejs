@@ -1,0 +1,109 @@
+<%- include('partials/top') %>
+<% if (preview) { %><div class="preview-bar" role="status">معاينة خاصة بالطاقم — الحالة: <strong><%= STATUSES[a.status] %></strong>. هذه الصفحة غير متاحة للزوار. <a href="/admin/articles/<%= a.id %>/edit">العودة إلى التحرير</a></div><% } %>
+<article class="wrap article<%= isOpinion ? ' article--opinion' : '' %>">
+  <nav class="crumbs" aria-label="مسار التصفح">
+    <a href="/">الرئيسية</a>
+    <% if (a.parentSection) { %> › <a href="/section/<%= a.parentSection.slug %>"><%= a.parentSection.name %></a><% } %>
+    <% if (a.section_name) { %> › <a href="/section/<%= a.section_slug %>"><%= a.section_name %></a><% } %>
+  </nav>
+  <header class="article__head">
+    <a class="type type--<%= a.type %> type--big" href="/type/<%= TYPES[a.type] ? TYPES[a.type].slug : 'news' %>"><%= a.typeLabel %></a>
+    <h1 class="article__title"><%= a.title %></h1>
+    <% if (a.lead) { %><p class="article__lead"><%= a.lead %></p><% } %>
+    <% if (a.type === 'factcheck' && a.verdict) { %><p class="verdict verdict--<%= a.verdict %>">الحكم: <strong><%= VERDICTS[a.verdict] %></strong></p><% } %>
+    <div class="byline">
+      <% if (a.author) { %>
+        <a class="byline__author" href="/author/<%= a.author.slug %>">
+          <% if (a.author.photo_file) { %><%- img({ filename: a.author.photo_file, variants: a.author.photo_variants, alt: '' }, { sizes: '48px', cls: 'avatar avatar--sm' }) %><% } %>
+          <span><%= a.author.name %></span></a>
+      <% } else { %><span class="byline__author">MBNNEWS</span><% } %>
+      <span class="byline__dates">
+        <% if (a.published_at) { %>نُشر: <time datetime="<%= a.published_at %>"><%= t.dateTime(a.published_at) %></time><% } %>
+        <% if (a.content_updated_at && a.content_updated_at > a.published_at) { %> · آخر تحديث: <time datetime="<%= a.content_updated_at %>"><%= t.dateTime(a.content_updated_at) %></time><% } %>
+      </span>
+    </div>
+    <% if (a.correction_note) { %><aside class="correction" role="note"><strong>تصحيح<% if (a.corrected_at) { %> (<%= t.dateTime(a.corrected_at) %>)<% } %>:</strong> <%= a.correction_note %></aside><% } %>
+  </header>
+
+  <div class="article__grid">
+    <div class="article__main">
+      <% if (a.type === 'video' && (a.media || a.embed)) { %>
+        <figure class="player">
+          <% if (a.media) { %>
+            <video controls preload="metadata" <% if (a.image) { %>poster="<%= thumbUrl(a.image, 1024) %>"<% } %>>
+              <source src="<%= mediaUrl(a.media) %>" type="<%= a.media.mime %>">
+              <% if (a.subtitle) { %><track kind="subtitles" srclang="ar" label="العربية" src="<%= mediaUrl(a.subtitle) %>" default><% } %>
+            </video>
+          <% } else { %>
+            <div class="embed"><iframe src="<%= a.embed %>" title="<%= a.title %>" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+          <% } %>
+          <% if (a.image_caption) { %><figcaption><%= a.image_caption %></figcaption><% } %>
+        </figure>
+      <% } else if (a.type === 'audio' && (a.media || a.embed)) { %>
+        <figure class="player player--audio">
+          <% if (a.image) { %><%- img(a.image, { sizes: '(max-width: 900px) 100vw, 760px', eager: true }) %><% } %>
+          <% if (a.media) { %><audio controls preload="metadata" src="<%= mediaUrl(a.media) %>"></audio><% } else { %><div class="embed embed--audio"><iframe src="<%= a.embed %>" title="<%= a.title %>" loading="lazy"></iframe></div><% } %>
+        </figure>
+      <% } else if (a.image) { %>
+        <figure class="article__figure">
+          <%- img(a.image, { sizes: '(max-width: 900px) 100vw, 760px', eager: true }) %>
+          <figcaption><%= a.image_caption || a.image.description || '' %><% if (a.image.source || a.image.rights_holder) { %> <span class="credit">(<%= [a.image.source, a.image.rights_holder].filter(Boolean).join(' / ') %>)</span><% } %></figcaption>
+        </figure>
+      <% } %>
+
+      <% if (a.type === 'gallery' && a.gallery.length) { %>
+        <section class="gallery" aria-label="معرض الصور">
+          <% a.gallery.forEach(function(m, i){ %>
+          <figure class="gallery__item">
+            <%- img(m, { sizes: '(max-width: 900px) 100vw, 760px', eager: i === 0 && !a.image }) %>
+            <figcaption><span class="gallery__n"><%= i + 1 %>/<%= a.gallery.length %></span> <%= m.description || m.title || '' %><% if (m.source || m.rights_holder) { %> <span class="credit">(<%= [m.source, m.rights_holder].filter(Boolean).join(' / ') %>)</span><% } %></figcaption>
+          </figure>
+          <% }) %>
+        </section>
+      <% } %>
+
+      <div class="prose"><%- a.body %></div>
+
+      <% if (a.transcript) { %>
+        <details class="transcript"><summary>النص المفرّغ</summary><div class="transcript__text"><%= a.transcript %></div></details>
+      <% } %>
+
+      <% if (a.sourceList.length) { %>
+        <section class="sources" aria-labelledby="src-h"><h2 id="src-h">المصادر</h2><ul>
+          <% a.sourceList.forEach(function(s){ %><li><% if (s.url) { %><a href="<%= s.url %>" rel="noopener nofollow" target="_blank"><%= s.title || s.url %></a><% } else { %><%= s.title %><% } %></li><% }) %>
+        </ul></section>
+      <% } %>
+
+      <% if (a.tags.length || a.regions.length || a.cities.length) { %>
+        <ul class="tags" aria-label="الوسوم">
+          <% a.tags.forEach(function(tg){ %><li><a href="/tag/<%= tg.slug %>">#<%= tg.name %></a></li><% }) %>
+          <% a.regions.forEach(function(r){ %><li><a class="tag--place" href="/region/<%= r.slug %>">📍 <%= r.name %></a></li><% }) %>
+          <% a.cities.forEach(function(c){ %><li><a class="tag--place" href="/regions?city=<%= c.slug %>&region=<%= (a.regions.find(function(r){ return r.id === c.region_id; }) || {}).slug || '' %>">📍 <%= c.name %></a></li><% }) %>
+        </ul>
+      <% } %>
+
+      <div class="share" aria-label="مشاركة">
+        <% const full = siteUrl + a.url; const enc = encodeURIComponent(full); const encT = encodeURIComponent(a.title); %>
+        <button type="button" class="btn btn--ghost" data-copy="<%= full %>">نسخ الرابط</button>
+        <a class="btn btn--ghost" href="https://www.facebook.com/sharer/sharer.php?u=<%= enc %>" target="_blank" rel="noopener">فيسبوك</a>
+        <a class="btn btn--ghost" href="https://twitter.com/intent/tweet?url=<%= enc %>&text=<%= encT %>" target="_blank" rel="noopener">X</a>
+        <a class="btn btn--ghost" href="https://wa.me/?text=<%= encT %>%20<%= enc %>" target="_blank" rel="noopener">واتساب</a>
+        <button type="button" class="btn btn--ghost js-native-share" hidden data-url="<%= full %>" data-title="<%= a.title %>">مشاركة…</button>
+        <a class="report" href="/correction?url=<%= encodeURIComponent(a.url) %>">⚑ الإبلاغ عن خطأ</a>
+        <span class="copy-status" role="status" aria-live="polite"></span>
+      </div>
+
+      <% if (a.author && a.author.bio && isOpinion) { %><aside class="author-box"><strong><%= a.author.name %></strong><p><%= a.author.bio %></p></aside><% } %>
+    </div>
+
+    <aside class="article__aside">
+      <% if (a.dossiers.length) { %>
+        <div class="aside-box"><h2>ضمن ملف</h2><ul><% a.dossiers.forEach(function(d){ %><li><a href="/dossier/<%= d.slug %>">🗂 <%= d.title %></a></li><% }) %></ul></div>
+      <% } %>
+      <% if (related.length) { %>
+        <div class="aside-box"><h2>مواد ذات صلة</h2><% related.forEach(function(r){ %><%- include('partials/card', { a: r, variant: 'compact' }) %><% }) %></div>
+      <% } %>
+    </aside>
+  </div>
+</article>
+<%- include('partials/bottom') %>

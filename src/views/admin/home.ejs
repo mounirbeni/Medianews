@@ -1,0 +1,45 @@
+<%- include('_top', { title: 'ترتيب الرئيسية' }) %>
+<div class="pagehead"><h1>ترتيب الصفحة الرئيسية</h1><a href="/" target="_blank">معاينة الرئيسية ↗</a></div>
+<p class="muted">تُعرض المساحات بالترتيب أدناه. المواد المختارة يدويًا تظهر أولًا، ثم تُكمَّل المساحة تلقائيًا بأحدث المواد المناسبة. في «الخبر الرئيسي» تكون أول مادة مختارة هي الخبر الأبرز.</p>
+<datalist id="recent-articles"><% recent.forEach(function(a){ %><option value="<%= a.id %>"><%= a.title %></option><% }) %></datalist>
+<% blocks.forEach(function(b, i){ %>
+<section class="panel block-admin<%= b.active ? '' : ' is-off' %>" id="block-<%= b.id %>">
+  <div class="block-admin__head">
+    <h2><%= i + 1 %>. <%= b.title %> <small class="muted">(<%= BLOCK_KINDS[b.kind] %><%= b.section_name ? ' — ' + b.section_name : '' %>)</small></h2>
+    <div class="nowrap">
+      <% [['up','↑ أعلى'],['down','↓ أسفل']].forEach(function([op, l]){ %><form class="inline" method="post" action="/admin/home/blocks/<%= b.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="op" value="<%= op %>"><button class="btn btn--small" type="submit"><%= l %></button></form><% }) %>
+      <form class="inline" method="post" action="/admin/home/blocks/<%= b.id %>" data-confirm="حذف هذه المساحة؟"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="op" value="delete"><button class="linkbtn danger" type="submit">حذف</button></form>
+    </div>
+  </div>
+  <details><summary>الإعدادات</summary>
+  <form method="post" action="/admin/home/blocks/<%= b.id %>" class="form form--grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label>العنوان</label><input name="title" value="<%= b.title %>"></div>
+    <div class="field"><label>النوع</label><select name="kind"><% Object.entries(BLOCK_KINDS).forEach(function([k, l]){ %><option value="<%= k %>"<% if (b.kind === k) { %> selected<% } %>><%= l %></option><% }) %></select></div>
+    <div class="field"><label>القسم (لنوع «أحدث مواد قسم»)</label><select name="section_id"><option value="">—</option><% sections.forEach(function(s){ %><option value="<%= s.id %>"<% if (b.section_id === s.id) { %> selected<% } %>><%= s.name %></option><% }) %></select></div>
+    <div class="field"><label>أنواع المحتوى (لنوع «نوع محتوى»)</label><input name="content_type" value="<%= b.content_type || '' %>" dir="ltr" placeholder="opinion,column"></div>
+    <div class="field"><label>عدد المواد</label><input type="number" name="item_limit" value="<%= b.item_limit %>" min="1" max="30" class="input--num"></div>
+    <label class="check"><input type="checkbox" name="active" value="1"<% if (b.active) { %> checked<% } %>> مفعّلة</label>
+    <button class="btn" type="submit">حفظ</button>
+  </form></details>
+  <% if (!['regions','dossiers'].includes(b.kind)) { %>
+  <h3 class="small">مواد مختارة يدويًا</h3>
+  <% if (!b.items.length) { %><p class="muted small">لا شيء — تُملأ تلقائيًا.</p><% } %>
+  <ol class="picked"><% b.items.forEach(function(a){ %><li><%= a.title %> <% if (a.status !== 'published') { %><span class="status status--<%= a.status %>"><%= STATUSES[a.status] %> — لن تظهر</span><% } %>
+    <% [['item_up','↑'],['item_down','↓'],['remove_item','إزالة']].forEach(function([op, l]){ %><form class="inline" method="post" action="/admin/home/blocks/<%= b.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="op" value="<%= op %>"><input type="hidden" name="article_id" value="<%= a.id %>"><button class="linkbtn<%= op === 'remove_item' ? ' danger' : '' %>" type="submit"><%= l %></button></form><% }) %></li><% }) %></ol>
+  <form method="post" action="/admin/home/blocks/<%= b.id %>" class="toolbar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="op" value="add_item">
+    <label for="add-<%= b.id %>" class="small">إضافة مادة منشورة (رقمها)</label><input id="add-<%= b.id %>" name="article_id" list="recent-articles" required class="input--num" data-article-lookup><button class="btn btn--small" type="submit">إضافة</button></form>
+  <% } %>
+</section>
+<% }) %>
+<section class="panel"><h2>إضافة مساحة</h2>
+  <form method="post" action="/admin/home/blocks" class="form form--grid"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label>النوع</label><select name="kind"><% Object.entries(BLOCK_KINDS).forEach(function([k, l]){ %><option value="<%= k %>"><%= l %></option><% }) %></select></div>
+    <div class="field"><label>العنوان</label><input name="title"></div>
+    <div class="field"><label>القسم</label><select name="section_id"><option value="">—</option><% sections.forEach(function(s){ %><option value="<%= s.id %>"><%= s.name %></option><% }) %></select></div>
+    <div class="field"><label>أنواع المحتوى</label><input name="content_type" dir="ltr" placeholder="report,investigation"></div>
+    <div class="field"><label>عدد المواد</label><input type="number" name="item_limit" value="4" min="1" max="30" class="input--num"></div>
+    <button class="btn btn--primary" type="submit">إضافة</button>
+  </form>
+</section>
+<%- include('_bottom') %>

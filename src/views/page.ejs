@@ -1,0 +1,9 @@
+<%- include('partials/top') %>
+<div class="wrap page page--static">
+  <header class="page__head"><h1><%= p.title %></h1><p class="muted small">آخر تحديث: <%= t.date(p.updated_at) %></p></header>
+  <div class="prose"><%- p.body %></div>
+  <% if (authors && authors.length) { %>
+    <ul class="team"><% authors.forEach(function(au){ %><li><a href="/author/<%= au.slug %>"><strong><%= au.name %></strong></a><% if (au.title) { %><span class="muted"> — <%= au.title %></span><% } %></li><% }) %></ul>
+  <% } %>
+</div>
+<%- include('partials/bottom') %>

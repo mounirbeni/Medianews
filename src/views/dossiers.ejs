@@ -1,0 +1,15 @@
+<%- include('partials/top') %>
+<div class="wrap page">
+  <header class="page__head"><h1>الملفات المفتوحة</h1><p class="page__intro">متابعة مستمرة للقضايا الكبرى: ملخص، تسلسل زمني، ووثائق.</p></header>
+  <% if (!dossiers.length) { %><div class="empty"><p>لا توجد ملفات منشورة حاليًا.</p></div><% } %>
+  <div class="grid grid--3">
+  <% dossiers.forEach(function(d){ %>
+    <article class="dossier-card"><a href="/dossier/<%= d.slug %>">
+      <% if (d.img_file) { %><%- img({ filename: d.img_file, variants: d.img_variants, alt: '' }, { sizes: '400px' }) %><% } %>
+      <span class="badge <%= d.status === 'open' ? 'badge--live' : '' %>"><%= d.status === 'open' ? 'ملف مفتوح' : 'ملف مغلق' %></span>
+      <h2><%= d.title %></h2>
+      <p class="muted small">آخر تحديث: <%= t.dateTime(d.updated_at) %></p></a></article>
+  <% }) %>
+  </div>
+</div>
+<%- include('partials/bottom') %>

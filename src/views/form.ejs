@@ -1,0 +1,20 @@
+<%- include('partials/top') %>
+<div class="wrap page page--narrow">
+  <header class="page__head"><h1><%= form.title %></h1><p class="page__intro"><%= form.intro %></p></header>
+  <% if (errors.length) { %><div class="alert alert--error" role="alert"><ul><% errors.forEach(function(e){ %><li><%= e %></li><% }) %></ul></div><% } %>
+  <form method="post" action="<%= form.path %>" class="form" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="hp" aria-hidden="true"><label>الموقع <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <% const L = { name: 'الاسم الكامل', email: 'البريد الإلكتروني', phone: 'الهاتف (اختياري)', subject: 'الموضوع', message: kind === 'reply' ? 'نص الرد' : kind === 'correction' ? 'وصف الخطأ والتصحيح المقترح' : 'الرسالة', article_url: 'رابط المادة المعنية' + (form.requireUrl ? '' : ' (اختياري)') }; %>
+    <% form.fields.forEach(function(f){ const req = !form.anonymous && (f === 'name' || f === 'email') || f === 'message' || (f === 'article_url' && form.requireUrl); %>
+      <div class="field">
+        <label for="f-<%= f %>"><%= L[f] %><% if (req) { %> <span aria-hidden="true">*</span><% } %></label>
+        <% if (f === 'message') { %><textarea id="f-<%= f %>" name="<%= f %>" rows="7" <%= req ? 'required' : '' %> minlength="10" maxlength="10000"><%= values[f] || '' %></textarea>
+        <% } else { %><input id="f-<%= f %>" name="<%= f %>" type="<%= f === 'email' ? 'email' : f === 'phone' ? 'tel' : 'text' %>" value="<%= values[f] || '' %>" <%= req ? 'required' : '' %> autocomplete="<%= f === 'name' ? 'name' : f === 'email' ? 'email' : f === 'phone' ? 'tel' : 'off' %>"><% } %>
+      </div>
+    <% }) %>
+    <p class="muted small">بإرسال هذا النموذج توافق على معالجة بياناتك وفق <a href="/page/privacy">سياسة الخصوصية</a>.</p>
+    <button class="btn" type="submit">إرسال</button>
+  </form>
+</div>
+<%- include('partials/bottom') %>

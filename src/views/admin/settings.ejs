@@ -1,0 +1,12 @@
+<%- include('_top', { title: 'الإعدادات' }) %>
+<div class="pagehead"><h1>إعدادات الموقع</h1></div>
+<form method="post" action="/admin/settings" class="form panel form--grid"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% fields.forEach(function([k, l]){ %><div class="field<%= k === 'site_description' ? ' field--wide' : '' %>"><label for="s-<%= k %>"><%= l %></label><input id="s-<%= k %>" name="<%= k %>" value="<%= s[k] || '' %>"></div><% }) %>
+  <button class="btn btn--primary" type="submit">حفظ</button>
+</form>
+<section class="panel"><h2>البريد</h2>
+  <p>يُهيّأ البريد من متغيرات البيئة على الخادم (<code>MAIL_TRANSPORT</code>، <code>SMTP_*</code>، <code>MAIL_FROM</code>).</p>
+  <dl class="meta"><dt>الناقل</dt><dd><%= mail.transport %></dd><dt>الخادم</dt><dd><%= mail.host || '—' %></dd><dt>المرسل</dt><dd><%= mail.from %></dd></dl>
+  <form method="post" action="/admin/settings/test-mail"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn" type="submit">إرسال رسالة اختبار إلى بريدي</button></form>
+</section>
+<%- include('_bottom') %>

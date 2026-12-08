@@ -1,0 +1,67 @@
+<%- include('_top', { title: def.single }) %>
+<div class="pagehead"><h1><%= row ? 'تعديل ' + def.single : def.single + ' جديد' %></h1><div class="pagehead__links"><% if (row && def.publicUrl) { %><a href="<%= def.publicUrl(row) %>" target="_blank">عرض على الموقع ↗</a> · <% } %><a href="/admin/m/<%= def.key %>">← القائمة</a></div></div>
+<% if (errors.length) { %><div class="alert alert--error" role="alert"><ul><% errors.forEach(function(e){ %><li><%= e %></li><% }) %></ul></div><% } %>
+<form method="post" action="/admin/m/<%= def.key %><%= row ? '/' + row.id : '' %>" class="form panel" id="crud-form" data-dirty-check>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% def.fields.forEach(function(f){ const v = values[f.name]; const id = 'f-' + f.name; %>
+    <div class="field">
+    <% if (f.type === 'checkbox') { %>
+      <label class="check"><input type="checkbox" id="<%= id %>" name="<%= f.name %>" value="1"<% if (v) { %> checked<% } %>> <%= f.label %></label>
+    <% } else { %>
+      <label for="<%= id %>"><%= f.label %><%= f.required ? ' *' : '' %></label>
+      <% if (f.type === 'textarea') { %><textarea id="<%= id %>" name="<%= f.name %>" rows="4"><%= v || '' %></textarea>
+      <% } else if (f.type === 'html') { %>
+        <div class="rte" data-rte>
+          <div class="rte__bar" role="toolbar" aria-label="أدوات التحرير">
+            <button type="button" data-cmd="formatBlock" data-val="h2">ع2</button><button type="button" data-cmd="formatBlock" data-val="h3">ع3</button><button type="button" data-cmd="formatBlock" data-val="p">¶</button>
+            <button type="button" data-cmd="bold"><b>B</b></button><button type="button" data-cmd="italic"><i>I</i></button>
+            <button type="button" data-cmd="insertUnorderedList">• قائمة</button><button type="button" data-cmd="insertOrderedList">1. قائمة</button>
+            <button type="button" data-cmd="formatBlock" data-val="blockquote">❝</button><button type="button" data-act="link">🔗</button><button type="button" data-act="table">▦</button><button type="button" data-act="image">🖼</button><button type="button" data-act="source">&lt;/&gt;</button>
+          </div>
+          <div class="rte__area prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="<%= f.label %>"></div>
+          <textarea name="<%= f.name %>" class="rte__src" hidden><%= v || '' %></textarea>
+        </div>
+      <% } else if (f.type === 'select') { %><select id="<%= id %>" name="<%= f.name %>"><% f.options().forEach(function([k, l]){ %><option value="<%= k %>"<% if (String(v ?? '') === String(k)) { %> selected<% } %>><%= l %></option><% }) %></select>
+      <% } else if (f.type === 'media') { %><%- include('_mediafield', { name: f.name, value: v, kind: f.kind }) %>
+      <% } else if (f.type === 'datetime') { %><input id="<%= id %>" type="datetime-local" name="<%= f.name %>" value="<%= v || '' %>">
+      <% } else if (f.type === 'number') { %><input id="<%= id %>" type="number" name="<%= f.name %>" value="<%= v ?? 0 %>" class="input--num">
+      <% } else if (f.type === 'password') { %><input id="<%= id %>" type="password" name="<%= f.name %>" autocomplete="new-password">
+      <% } else { %><input id="<%= id %>" type="text" name="<%= f.name %>" value="<%= v || '' %>"<%= f.required ? ' required' : '' %><%= f.type === 'slug' ? ' dir=auto' : '' %>><% } %>
+    <% } %>
+    </div>
+  <% }) %>
+  <button class="btn btn--primary" type="submit">حفظ</button>
+</form>
+
+<% if (extra) { %>
+<section class="panel" id="events"><h2>التسلسل الزمني</h2>
+  <table class="table"><thead><tr><th>التاريخ</th><th>الحدث</th><th>مادة / وثيقة</th><th></th></tr></thead><tbody>
+  <% if (!extra.events.length) { %><tr><td colspan="4" class="muted">لا أحداث بعد.</td></tr><% } %>
+  <% extra.events.forEach(function(e){ %><tr><td><%= e.event_date %></td><td><strong><%= e.title %></strong><br><small><%= e.description || '' %></small></td><td><%= e.article_title || '' %> <%= e.doc_title ? '📄 ' + e.doc_title : '' %> <%= e.url || '' %></td>
+    <td><form class="inline" method="post" action="/admin/m/dossiers/<%= row.id %>/events/<%= e.id %>/delete" data-confirm="حذف الحدث؟"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="linkbtn danger">حذف</button></form></td></tr><% }) %>
+  </tbody></table>
+  <form method="post" action="/admin/m/dossiers/<%= row.id %>/events" class="form form--grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="ev-date">التاريخ *</label><input id="ev-date" type="date" name="event_date" required></div>
+    <div class="field"><label for="ev-title">العنوان *</label><input id="ev-title" name="title" required></div>
+    <div class="field field--wide"><label for="ev-desc">الوصف</label><input id="ev-desc" name="description"></div>
+    <div class="field"><label for="ev-art">رقم المادة المرتبطة</label><input id="ev-art" name="article_id" type="number" data-article-lookup></div>
+    <div class="field"><label for="ev-url">رابط خارجي</label><input id="ev-url" name="url" dir="ltr"></div>
+    <div class="field"><label>وثيقة من المكتبة</label><%- include('_mediafield', { name: 'document_id', value: null, kind: 'document,image' }) %></div>
+    <button class="btn" type="submit">+ إضافة حدث</button>
+  </form>
+</section>
+<section class="panel" id="linked"><h2>المواد المرتبطة بالملف</h2>
+  <ul><% extra.linked.forEach(function(a){ %><li><a href="/admin/articles/<%= a.id %>/edit"><%= a.title %></a> <span class="status status--<%= a.status %>"><%= STATUSES[a.status] %></span>
+    <form class="inline" method="post" action="/admin/m/dossiers/<%= row.id %>/articles"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="article_id" value="<%= a.id %>"><input type="hidden" name="remove" value="1"><button class="linkbtn danger">فك الربط</button></form></li><% }) %></ul>
+  <form method="post" action="/admin/m/dossiers/<%= row.id %>/articles" class="toolbar"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label for="link-art">رقم المادة</label><input id="link-art" type="number" name="article_id" required data-article-lookup><button class="btn" type="submit">ربط</button></form>
+  <p class="muted small">يمكن أيضًا ربط المواد بالملف من صفحة تحرير المادة.</p>
+</section>
+<% } %>
+<dialog id="picker" class="picker" aria-labelledby="picker-title">
+  <div class="picker__head"><h2 id="picker-title">مكتبة الوسائط</h2><button type="button" class="linkbtn" data-close aria-label="إغلاق">✕</button></div>
+  <div class="picker__tools"><input type="search" placeholder="بحث…" data-picker-q aria-label="بحث"><label class="btn btn--small">رفع ملف<input type="file" data-picker-upload hidden multiple></label><span class="picker__status small" role="status" aria-live="polite"></span></div>
+  <div class="picker__grid" data-picker-grid></div><div class="picker__foot"><button type="button" class="btn btn--small" data-picker-more>المزيد</button></div>
+</dialog>
+<%- include('_bottom') %>
