@@ -30,11 +30,11 @@ function indexText(s) {
   return tokens(s).map((t) => { const st = stem(t); return st !== t ? `${t} ${st}` : t; }).join(' ');
 }
 
-// FTS5 MATCH expression from free text (all terms required, prefix match)
+// PostgreSQL tsquery from free text (all terms required, prefix match)
 function ftsQuery(q) {
   const ts = tokens(q).slice(0, 12);
   if (!ts.length) return null;
-  return ts.map((t) => `"${stem(t).replace(/"/g, '')}"*`).join(' AND ');
+  return ts.map((t) => `${stem(t)}:*`).join(' & ');
 }
 
 module.exports = { normalizeArabic, indexText, ftsQuery, tokens };

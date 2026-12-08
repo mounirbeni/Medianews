@@ -12,6 +12,7 @@ const util = require('./lib/util');
 const site = require('./services/site');
 const articles = require('./services/articles');
 const { EMBED_HOSTS } = require('./lib/sanitize');
+const scheduler = require('./services/scheduler');
 
 function imgTag(m, { sizes = '(max-width: 768px) 100vw, 640px', eager = false, cls = '', alt } = {}) {
   if (!m) return '';
@@ -20,7 +21,7 @@ function imgTag(m, { sizes = '(max-width: 768px) 100vw, 640px', eager = false, c
   return `<img src="${media.thumbUrl(m, 1024)}"${ss ? ` srcset="${ss}" sizes="${sizes}"` : ''} alt="${a}"${m.width ? ` width="${m.width}" height="${m.height}"` : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"${cls ? ` class="${cls}"` : ''}>`;
 }
 
-function createApp() {
+function createApp({ serverless = false } = {}) {
   const app = express();
   app.set('views', path.join(__dirname, 'views'));
   app.set('view engine', 'ejs');
@@ -48,8 +49,39 @@ function createApp() {
   app.use('/static', express.static(path.join(config.root, 'public'), staticOpts));
   app.use('/fonts/kufi', express.static(path.join(config.root, 'node_modules/@fontsource/noto-kufi-arabic'), { maxAge: '30d' }));
   app.use('/fonts/naskh', express.static(path.join(config.root, 'node_modules/@fontsource/noto-naskh-arabic'), { maxAge: '30d' }));
-  app.use('/uploads', express.static(config.uploadDir, { maxAge: '30d', index: false, dotfiles: 'deny',
-    setHeaders: (res) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'"); } }));
+  // Progressive Web App: manifest + service worker at the root scope
+  app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(config.root, 'public/manifest.webmanifest')));
+  app.get('/sw.js', (req, res) => res.type('application/javascript').set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }).sendFile(path.join(config.root, 'public/js/sw.js')));
+  app.get('/apple-touch-icon.png', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(config.root, 'public/img/icons/apple-touch-icon.png')));
+
+  // Uploaded files are stored in the database (media_files) and cached by browsers/CDN
+  app.get('/uploads/{*key}', async (req, res, next) => {
+    const key = [].concat(req.params.key || []).join('/');
+    if (!/^[\w\-/.]+$/.test(key) || key.includes('..')) return next();
+    const f = await media.getFile(key);
+    if (!f) return next();
+    const data = Buffer.from(f.data);
+    res.set({
+      'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'Accept-Ranges': 'bytes',
+      'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'",
+    });
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.get('range') || '');
+    if (m && (m[1] || m[2])) {
+      let start = m[1] ? Number(m[1]) : data.length - Number(m[2]);
+      let end = m[1] && m[2] ? Number(m[2]) : data.length - 1;
+      start = Math.max(0, start); end = Math.min(end, data.length - 1);
+      if (start > end) return res.status(416).set('Content-Range', `bytes */${data.length}`).end();
+      return res.status(206).set('Content-Range', `bytes ${start}-${end}/${data.length}`).send(data.subarray(start, end + 1));
+    }
+    res.send(data);
+  });
+
+  // Scheduled publishing: Vercel Cron endpoint (protected by CRON_SECRET) + lazy check on incoming requests
+  app.get('/cron/publish', async (req, res) => {
+    if (config.cronSecret ? req.get('authorization') !== `Bearer ${config.cronSecret}` : config.isProd) return res.status(401).json({ error: 'unauthorized' });
+    res.set('Cache-Control', 'no-store').json({ published: await scheduler.tick() });
+  });
+  if (serverless) app.use(scheduler.lazy);
 
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(express.json({ limit: '2mb' }));
@@ -59,7 +91,7 @@ function createApp() {
   app.use(auth.verifyCsrf);
 
   // Shared view locals
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     const L = res.locals;
     L.config = config;
     L.siteUrl = config.siteUrl;
@@ -85,13 +117,10 @@ function createApp() {
     L.flash = null;
     if (req.query.ok) L.flash = { type: 'ok', text: String(req.query.ok).slice(0, 200) };
     if (!req.path.startsWith('/admin') || /^\/admin\/articles\/\d+\/preview$/.test(req.path)) {
-      L.settings = site.settings();
-      L.nav = site.sectionsTree({ menuOnly: true });
-      L.headerLinks = site.menu('header');
-      L.footerLinks = site.menu('footer');
-      L.footerPages = site.footerPages();
-      L.breaking = site.activeBreaking();
-      L.hasDemo = !!q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1');
+      [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasDemo] = await Promise.all([
+        site.settings(), site.sectionsTree({ menuOnly: true }), site.menu('header'), site.menu('footer'),
+        site.footerPages(), site.activeBreaking(), q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean),
+      ]);
       L.today = time.longDate(new Date());
     }
     next();
@@ -103,10 +132,10 @@ function createApp() {
   app.use(require('./routes/public'));
 
   // Stored permanent redirects (e.g. slug changes, legacy URLs)
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     if (req.method !== 'GET') return next();
     let p; try { p = decodeURIComponent(req.path); } catch { p = req.path; }
-    const r = q.get('SELECT to_path FROM redirects WHERE from_path = ? OR from_path = ?', p, req.path);
+    const r = await q.get('SELECT to_path FROM redirects WHERE from_path = ? OR from_path = ?', p, req.path);
     if (r) return res.redirect(301, r.to_path.replace(/[^\x20-\x7E]/g, encodeURIComponent));
     next();
   });
@@ -116,7 +145,7 @@ function createApp() {
   });
 
   // eslint-disable-next-line no-unused-vars
-  app.use((err, req, res, next) => {
+  app.use(async (err, req, res, next) => {
     let status = err.status || err.statusCode || 500;
     let message = err.message;
     if (err.code === 'LIMIT_FILE_SIZE') { status = 413; message = `حجم الملف يتجاوز الحد المسموح (${config.maxUploadMb} ميغابايت).`; }
@@ -126,7 +155,7 @@ function createApp() {
     const view = req.path.startsWith('/admin') && req.user ? 'admin/error' : 'error';
     try {
       if (!res.locals.settings && view === 'error') {
-        res.locals.settings = site.settings(); res.locals.nav = site.sectionsTree({ menuOnly: true }); res.locals.headerLinks = []; res.locals.footerLinks = []; res.locals.footerPages = []; res.locals.breaking = []; res.locals.today = '';
+        res.locals.settings = await site.settings(); res.locals.nav = await site.sectionsTree({ menuOnly: true }); res.locals.headerLinks = []; res.locals.footerLinks = []; res.locals.footerPages = []; res.locals.breaking = []; res.locals.today = '';
       }
       res.render(view, { status, message });
     } catch (e) {

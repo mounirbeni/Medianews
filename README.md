@@ -3,7 +3,9 @@
 موقع جريدة إلكترونية عامة يركّز على أخبار المغرب وجهاته ويغطي الأخبار الدولية، مع لوحة إدارة تحرير كاملة.
 
 - **الخادم:** Node.js 22 + Express 5، قوالب EJS تُعرض من الخادم (مناسبة للفهرسة).
-- **قاعدة البيانات:** SQLite المدمجة في Node (`node:sqlite`) مع ترحيلات، وبحث نصي كامل FTS5 مع تطبيع عربي (الهمزات، التاء المربوطة، «ال» التعريف…).
+- **قاعدة البيانات:** PostgreSQL (في الإنتاج: Neon عبر `DATABASE_URL`؛ محليًا وفي الاختبارات: PostgreSQL مدمج PGlite دون خادم) مع ترحيلات، وبحث نصي كامل (tsvector) مع تطبيع عربي (الهمزات، التاء المربوطة، «ال» التعريف…).
+- **الملفات والصور:** تُخزَّن داخل قاعدة البيانات نفسها (جدول `media_files`) وتُقدَّم من `/uploads/…` مع تخزين مؤقت طويل.
+- **تطبيق على الهاتف (PWA):** قابل للتثبيت على الشاشة الرئيسية، يعمل بملء الشاشة، شريط تنقل سفلي على الهاتف، وقراءة الصفحات التي فُتحت سابقًا دون اتصال.
 - **الوسائط:** رفع عبر Multer، وتوليد أحجام متعددة WebP بـ Sharp (`srcset`) مع تحميل مؤجل.
 - **الخطوط:** Noto Kufi Arabic وNoto Naskh Arabic مستضافة محليًا (لا اتصال خارجي).
 
@@ -24,7 +26,7 @@
 
 ## التشغيل محليًا
 
-المتطلبات: **Node.js 22.13 أو أحدث** (لا حاجة لخادم قاعدة بيانات).
+المتطلبات: **Node.js 22.13 أو أحدث** (لا حاجة لخادم قاعدة بيانات محليًا: يُستعمل PGlite في `./data/pgdata`؛ أو ضع `DATABASE_URL` لاستعمال PostgreSQL حقيقي).
 
 ```bash
 npm install
@@ -84,12 +86,21 @@ NOTIFY_EMAIL=redaction@your-domain.ma   # اختياري: إشعار بكل طل
 
 ## إعداد الوسائط
 
-- تُحفظ الملفات في `UPLOAD_DIR` (افتراضيًا `./uploads`) وتُقدَّم من `/uploads/`.
+- تُحفظ الملفات (الأصل والنسخ المصغّرة) داخل قاعدة البيانات في جدول `media_files`، وتُقدَّم من `/uploads/` (مع دعم Range للفيديو والصوت).
 - الأنواع المسموحة: JPG/PNG/WebP/GIF، MP4/WebM، MP3/M4A/OGG/WAV، PDF، VTT (ترجمات). SVG والملفات التنفيذية مرفوضة.
 - الحدود: `MAX_UPLOAD_MB` (عام) و`MAX_IMAGE_MB` (الصور). تُحوَّل الصور إلى WebP بعرض أقصى 2400px مع نسخ 320/640/1024/1600 وتُزال بيانات EXIF.
-- اجعل `UPLOAD_DIR` و`DATABASE_PATH` على قرص دائم ويُنسخ احتياطيًا.
+- انتبه لحجم قاعدة البيانات (خطة Neon المجانية محدودة الحجم): للفيديوهات الطويلة يُفضَّل التضمين من YouTube/Vimeo.
+- على Vercel: الحد الأقصى لحجم الطلب 4.5 ميغابايت، لذا اضبط `MAX_UPLOAD_MB=4`.
 
 ## النشر
+
+### على Vercel + Neon (المعتمد حاليًا)
+
+- نقطة الدخول: `api/index.js` (تطبيق Express كامل كدالة واحدة)، والإعداد في `vercel.json` (المنطقة `fra1` قرب Neon فرانكفورت).
+- متغيرات البيئة على Vercel: `DATABASE_URL` (سلسلة اتصال Neon)، `SESSION_SECRET` (32 حرفًا+)، `SITE_URL`، `NODE_ENV=production`، `TRUST_PROXY=1`، `MAX_UPLOAD_MB=4`، `CRON_SECRET`، وإعدادات `SMTP_*` عند الحاجة.
+- الترحيلات وبنية الأقسام تُطبَّق تلقائيًا عند أول تشغيل (مع قفل يمنع التكرار). يمكن تشغيلها يدويًا: `DATABASE_URL=... npm run migrate`.
+- إنشاء مدير: `DATABASE_URL=... npm run create-admin -- --email ... --name ... --password ...`.
+- النشر المجدول: يُفحص تلقائيًا مع الطلبات الواردة (كل 30 ثانية على الأكثر)، إضافة إلى Vercel Cron على `/cron/publish` (مرة يوميًا في الخطة المجانية).
 
 ### على خادم Linux (systemd + Nginx)
 
@@ -121,7 +132,6 @@ Nginx (مع شهادة TLS من Let's Encrypt):
 server {
   server_name your-domain.ma;
   client_max_body_size 60m;
-  location /uploads/ { alias /srv/mbnnews/uploads/; expires 30d; add_header X-Content-Type-Options nosniff; }
   location / { proxy_pass http://127.0.0.1:3000; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }
 }
 ```
@@ -131,18 +141,17 @@ server {
 ```bash
 docker build -t mbnnews .
 docker run -d --name mbnnews -p 3000:3000 --env-file .env \
-  -e NODE_ENV=production -v mbn_data:/data -v mbn_uploads:/uploads mbnnews
+  -e NODE_ENV=production -e DATABASE_URL=postgres://... mbnnews
 docker exec -it mbnnews npm run create-admin
 ```
 
 ### النسخ الاحتياطي
 
 ```bash
-sqlite3 data/mbnnews.db ".backup 'backup-$(date +%F).db'"   # أو انسخ الملف أثناء توقف الخدمة
-tar czf uploads-$(date +%F).tgz uploads/
+pg_dump "$DATABASE_URL" -Fc -f backup-$(date +%F).dump   # يشمل المقالات والصور والملفات
 ```
 
-> يناسب SQLite جريدة بحجم حركة متوسط على خادم واحد. للتوسع الأفقي يمكن لاحقًا نقل الطبقة `src/db` إلى PostgreSQL مع الإبقاء على نفس الخدمات.
+> في Neon يمكن أيضًا الاعتماد على الاستعادة الزمنية (Point-in-time restore) والفروع (branches).
 
 ## قائمة التحقق قبل الإطلاق
 

@@ -42,19 +42,20 @@ const PAGES = [
   ['cookies', 'سياسة ملفات تعريف الارتباط', '<p>يستعمل الموقع ملفات تعريف ارتباط ضرورية فقط لحماية النماذج من الإساءة ولتسجيل دخول الطاقم. لا نستعمل ملفات تتبّع إعلانية.</p>'],
 ];
 
-function seedBase() {
-  if (q.val('SELECT COUNT(*) FROM sections') > 0) return false;
-  q.tx(() => {
-    SECTIONS.forEach(([name, slug, desc, children], i) => {
-      const id = q.run('INSERT INTO sections(name, slug, description, position) VALUES (?,?,?,?)', name, slug, desc, i + 1).lastInsertRowid;
-      children.forEach(([cn, cs], j) => q.run('INSERT INTO sections(name, slug, parent_id, position, in_menu) VALUES (?,?,?,?,1)', cn, cs, id, j + 1));
-    });
-    REGIONS.forEach(([name, slug, cities], i) => {
-      const id = q.run('INSERT INTO regions(name, slug, position) VALUES (?,?,?)', name, slug, i + 1).lastInsertRowid;
-      cities.forEach(([cn, cs], j) => q.run('INSERT INTO cities(region_id, name, slug, position) VALUES (?,?,?,?)', id, cn, cs, j + 1));
-    });
-    PAGES.forEach(([slug, title, body], i) => q.run('INSERT OR IGNORE INTO pages(slug, title, body, position) VALUES (?,?,?,?)', slug, title, body, i + 1));
-    const sid = (slug) => q.val('SELECT id FROM sections WHERE slug = ?', slug);
+async function seedBase() {
+  if (await q.val('SELECT COUNT(*) FROM sections') > 0) return false;
+  await q.tx(async () => {
+    for (const [i, [name, slug, desc, children]] of SECTIONS.entries()) {
+      const id = (await q.run('INSERT INTO sections(name, slug, description, position) VALUES (?,?,?,?)', name, slug, desc, i + 1)).lastInsertRowid;
+      for (const [j, [cn, cs]] of children.entries()) await q.run('INSERT INTO sections(name, slug, parent_id, position, in_menu) VALUES (?,?,?,?,1)', cn, cs, id, j + 1);
+    }
+    for (const [i, [name, slug, cities]] of REGIONS.entries()) {
+      const id = (await q.run('INSERT INTO regions(name, slug, position) VALUES (?,?,?)', name, slug, i + 1)).lastInsertRowid;
+      for (const [j, [cn, cs]] of cities.entries()) await q.run('INSERT INTO cities(region_id, name, slug, position) VALUES (?,?,?,?)', id, cn, cs, j + 1);
+    }
+    for (const [i, [slug, title, body]] of PAGES.entries()) await q.run('INSERT OR IGNORE INTO pages(slug, title, body, position) VALUES (?,?,?,?)', slug, title, body, i + 1);
+    const ids = Object.fromEntries((await q.all('SELECT slug, id FROM sections')).map((r) => [r.slug, r.id]));
+    const sid = (slug) => ids[slug];
     const blocks = [
       ['hero', 'الخبر الرئيسي', null, null, 5], ['latest', 'آخر الأخبار', null, null, 10], ['minute', 'المغرب فدقيقة', null, null, 6],
       ['section', 'المغرب', sid('morocco'), null, 4], ['explain', 'شنو كيعني ليك؟', null, null, 4], ['regions', 'اختار جهتك', null, null, 6],
@@ -63,9 +64,9 @@ function seedBase() {
       ['section', 'الثقافة والفنون', sid('culture'), null, 4], ['section', 'علوم وتكنولوجيا', sid('science-tech'), null, 4],
       ['section', 'البيئة والمناخ', sid('environment'), null, 4], ['section', 'مغاربة العالم', sid('diaspora'), null, 4], ['media', 'ميديا', null, null, 4],
     ];
-    blocks.forEach(([kind, title, s, ct, n], i) => q.run('INSERT INTO home_blocks(kind, title, section_id, content_type, item_limit, position) VALUES (?,?,?,?,?,?)', kind, title, s, ct, n, i + 1));
-    q.run("INSERT INTO menu_items(menu, label, url, position) VALUES ('header','الملفات المفتوحة','/dossiers',1), ('header','تحقّق','/type/fact-check',2), ('header','آخر الأخبار','/latest',0)");
-    q.run("INSERT INTO menu_items(menu, label, url, position) VALUES ('footer','التحقيقات','/type/investigations',1), ('footer','الحوارات','/type/interviews',2), ('footer','الأرشيف','/archive',3), ('footer','RSS','/rss.xml',4)");
+    for (const [i, [kind, title, s, ct, n]] of blocks.entries()) await q.run('INSERT INTO home_blocks(kind, title, section_id, content_type, item_limit, position) VALUES (?,?,?,?,?,?)', kind, title, s, ct, n, i + 1);
+    await q.run("INSERT INTO menu_items(menu, label, url, position) VALUES ('header','الملفات المفتوحة','/dossiers',1), ('header','تحقّق','/type/fact-check',2), ('header','آخر الأخبار','/latest',0)");
+    await q.run("INSERT INTO menu_items(menu, label, url, position) VALUES ('footer','التحقيقات','/type/investigations',1), ('footer','الحوارات','/type/interviews',2), ('footer','الأرشيف','/archive',3), ('footer','RSS','/rss.xml',4)");
   });
   return true;
 }

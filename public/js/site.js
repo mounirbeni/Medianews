@@ -46,4 +46,39 @@
     rs.addEventListener('change', function () { fill(false); });
     if (cs.options.length <= 1) fill(true);
   }
+  // Mobile app bar: "sections" opens the main menu
+  document.querySelectorAll('.js-sections').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!nav) return;
+      var open = nav.classList.toggle('is-open');
+      if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // Progressive Web App: offline support + install prompt
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
+  }
+  var box = document.getElementById('install');
+  var deferred = null;
+  var dismissed = false;
+  try { dismissed = localStorage.getItem('mbn_install_x') === '1'; } catch (e) { /* ignore */ }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    if (box && !dismissed) box.hidden = false;
+  });
+  if (box) {
+    document.getElementById('install-ok').addEventListener('click', function () {
+      box.hidden = true;
+      if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; }); }
+    });
+    document.getElementById('install-x').addEventListener('click', function () {
+      box.hidden = true;
+      try { localStorage.setItem('mbn_install_x', '1'); } catch (e) { /* ignore */ }
+    });
+  }
+  window.addEventListener('appinstalled', function () { if (box) box.hidden = true; });
 })();

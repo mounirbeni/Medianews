@@ -34,28 +34,28 @@ function validatePassword(pw) {
 const COOKIE = 'mbn_sid';
 const CSRF_COOKIE = 'mbn_csrf';
 
-function createSession(res, userId) {
+async function createSession(res, userId) {
   const token = randomToken(32);
   const csrf = randomToken(16);
   const expires = new Date(Date.now() + config.sessionDays * 864e5);
-  q.run('INSERT INTO sessions(token_hash, user_id, csrf, expires_at) VALUES (?,?,?,?)', sha256(token), userId, csrf, expires.toISOString());
+  await q.run('INSERT INTO sessions(token_hash, user_id, csrf, expires_at) VALUES (?,?,?,?)', sha256(token), userId, csrf, expires.toISOString());
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: config.isProd, expires, path: '/' });
-  q.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString());
+  await q.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString());
   return csrf;
 }
 
-function destroySession(req, res) {
+async function destroySession(req, res) {
   const token = req.cookies?.[COOKIE];
-  if (token) q.run('DELETE FROM sessions WHERE token_hash = ?', sha256(token));
+  if (token) await q.run('DELETE FROM sessions WHERE token_hash = ?', sha256(token));
   res.clearCookie(COOKIE, { path: '/' });
 }
 
 // Loads req.user (staff) from session cookie
-function loadUser(req, res, next) {
+async function loadUser(req, res, next) {
   req.user = null;
   const token = req.cookies?.[COOKIE];
   if (token) {
-    const row = q.get(`SELECT s.csrf, s.expires_at, u.id, u.email, u.name, u.role, u.active
+    const row = await q.get(`SELECT s.csrf, s.expires_at, u.id, u.email, u.name, u.role, u.active
       FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, sha256(token));
     if (row && row.active && row.expires_at > new Date().toISOString()) {
       req.user = { id: row.id, email: row.email, name: row.name, role: row.role };

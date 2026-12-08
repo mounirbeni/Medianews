@@ -18,11 +18,11 @@ const FORMS = {
 
 const formLimiter = rateLimit({
   windowMs: config.rate.formWindowMin * 60 * 1000, limit: config.rate.formMax, standardHeaders: 'draft-7', legacyHeaders: false,
-  handler: (req, res) => res.status(429).render('message', { title: 'محاولات كثيرة', text: 'لقد أرسلت عددًا كبيرًا من الطلبات. حاول مجددًا بعد قليل.', back: req.path }),
+  handler: async (req, res) => res.status(429).render('message', { title: 'محاولات كثيرة', text: 'لقد أرسلت عددًا كبيرًا من الطلبات. حاول مجددًا بعد قليل.', back: req.path }),
 });
 
 for (const [kind, form] of Object.entries(FORMS)) {
-  router.get(form.path, (req, res) => {
+  router.get(form.path, async (req, res) => {
     res.locals.meta = { title: form.title, canonical: form.path };
     const values = { article_url: isSafeUrl(req.query.url) ? clean(req.query.url, 500) : '' };
     res.render('form', { form, kind, values, errors: [] });
@@ -46,11 +46,11 @@ for (const [kind, form] of Object.entries(FORMS)) {
     if (form.requireUrl && !v.article_url) errors.push('أدخل رابط المادة المعنية.');
     if (v.article_url && !isSafeUrl(v.article_url)) errors.push('رابط المادة غير صالح.');
     if (errors.length) return res.status(422).render('form', { form, kind, values: v, errors });
-    const r = q.run('INSERT INTO submissions(kind, name, email, phone, subject, message, article_url, ip) VALUES (?,?,?,?,?,?,?,?)',
+    const r = await q.run('INSERT INTO submissions(kind, name, email, phone, subject, message, article_url, ip) VALUES (?,?,?,?,?,?,?,?)',
       kind, v.name || null, v.email || null, v.phone || null, v.subject || null, v.message, v.article_url || null, req.ip);
     const ref = `MBN-${String(r.lastInsertRowid).padStart(6, '0')}`;
-    if (config.mail.notify) sendMail({ to: config.mail.notify, subject: `[${form.title}] طلب جديد ${ref}`, text: `${v.name} <${v.email}>\n${v.subject}\n\n${v.message}\n${v.article_url}` });
-    if (v.email) sendMail({ to: v.email, subject: `توصلنا بطلبك (${ref}) — MBNNEWS`, text: `مرحبًا ${v.name || ''},\n\nتوصلت هيئة تحرير MBNNEWS بطلبك «${form.title}» تحت رقم ${ref}. سنعود إليك في أقرب وقت.\n\nMBNNEWS` });
+    if (config.mail.notify) await sendMail({ to: config.mail.notify, subject: `[${form.title}] طلب جديد ${ref}`, text: `${v.name} <${v.email}>\n${v.subject}\n\n${v.message}\n${v.article_url}` });
+    if (v.email) await sendMail({ to: v.email, subject: `توصلنا بطلبك (${ref}) — MBNNEWS`, text: `مرحبًا ${v.name || ''},\n\nتوصلت هيئة تحرير MBNNEWS بطلبك «${form.title}» تحت رقم ${ref}. سنعود إليك في أقرب وقت.\n\nMBNNEWS` });
     res.render('message', { title: 'تم استلام طلبك', text: `شكرًا لك. توصلنا بطلبك تحت الرقم المرجعي ${ref}، وسيتولاه فريق التحرير في أقرب وقت.`, back: '/' });
   });
 }
@@ -61,37 +61,37 @@ router.post('/newsletter', formLimiter, async (req, res) => {
   const email = clean(req.body.email, 254).toLowerCase();
   if (req.body.website) return res.render('message', { title: 'النشرة البريدية', text: 'تحقق من بريدك.', back: '/' });
   if (!isEmail(email)) return res.status(422).render('message', { title: 'النشرة البريدية', text: 'البريد الإلكتروني غير صحيح.', back: '/', error: true });
-  let sub = q.get('SELECT * FROM subscribers WHERE email = ?', email);
+  let sub = await q.get('SELECT * FROM subscribers WHERE email = ?', email);
   if (sub && sub.status === 'active') {
     return res.render('message', { title: 'أنت مشترك بالفعل', text: 'هذا البريد مشترك بالفعل في نشرة MBNNEWS.', back: '/' });
   }
   const token = randomToken(24);
-  if (sub) q.run("UPDATE subscribers SET status = 'pending', token = ?, unsubscribed_at = NULL WHERE id = ?", token, sub.id);
-  else q.run('INSERT INTO subscribers(email, token) VALUES (?,?)', email, token);
+  if (sub) await q.run("UPDATE subscribers SET status = 'pending', token = ?, unsubscribed_at = NULL WHERE id = ?", token, sub.id);
+  else await q.run('INSERT INTO subscribers(email, token) VALUES (?,?)', email, token);
   const link = `${config.siteUrl}/newsletter/confirm/${token}`;
   await sendMail({ to: email, subject: 'أكّد اشتراكك في نشرة MBNNEWS', text: `مرحبًا،\n\nلتأكيد اشتراكك في النشرة البريدية لـ MBNNEWS، افتح الرابط التالي:\n${link}\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.`, html: `<p dir="rtl">لتأكيد اشتراكك في نشرة MBNNEWS: <a href="${link}">أكّد الاشتراك</a></p>` });
   res.render('message', { title: 'تحقق من بريدك', text: `أرسلنا رسالة تأكيد إلى ${email}. افتح الرابط الوارد فيها لتفعيل اشتراكك.`, back: '/' });
 });
 
-router.get('/newsletter/confirm/:token', (req, res) => {
+router.get('/newsletter/confirm/:token', async (req, res) => {
   res.locals.meta = { title: 'تأكيد الاشتراك', noindex: true };
-  const sub = q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
+  const sub = await q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
   if (!sub || sub.status === 'unsubscribed') return res.status(404).render('message', { title: 'رابط غير صالح', text: 'رابط التأكيد غير صالح أو منتهي الصلاحية.', back: '/', error: true });
-  if (sub.status !== 'active') q.run("UPDATE subscribers SET status = 'active', confirmed_at = ? WHERE id = ?", nowIso(), sub.id);
+  if (sub.status !== 'active') await q.run("UPDATE subscribers SET status = 'active', confirmed_at = ? WHERE id = ?", nowIso(), sub.id);
   res.render('message', { title: 'تم تأكيد اشتراكك', text: 'مرحبًا بك في نشرة MBNNEWS. يمكنك إلغاء الاشتراك في أي وقت عبر الرابط الموجود أسفل كل رسالة.', back: '/' });
 });
 
-router.get('/newsletter/unsubscribe/:token', (req, res) => {
+router.get('/newsletter/unsubscribe/:token', async (req, res) => {
   res.locals.meta = { title: 'إلغاء الاشتراك', noindex: true };
-  const sub = q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
+  const sub = await q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
   if (!sub) return res.status(404).render('message', { title: 'رابط غير صالح', text: 'رابط إلغاء الاشتراك غير صالح.', back: '/', error: true });
   res.render('unsubscribe', { sub });
 });
-router.post('/newsletter/unsubscribe/:token', (req, res) => {
+router.post('/newsletter/unsubscribe/:token', async (req, res) => {
   res.locals.meta = { title: 'إلغاء الاشتراك', noindex: true };
-  const sub = q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
+  const sub = await q.get('SELECT * FROM subscribers WHERE token = ?', req.params.token);
   if (!sub) return res.status(404).render('message', { title: 'رابط غير صالح', text: 'رابط إلغاء الاشتراك غير صالح.', back: '/', error: true });
-  q.run("UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = ? WHERE id = ?", nowIso(), sub.id);
+  await q.run("UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = ? WHERE id = ?", nowIso(), sub.id);
   res.render('message', { title: 'تم إلغاء اشتراكك', text: 'لن تصلك رسائل النشرة بعد الآن. يمكنك الاشتراك مجددًا متى شئت.', back: '/' });
 });
 

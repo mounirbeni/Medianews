@@ -4,16 +4,21 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
-const { app, request, q, createUser, login, visitorToken, tmp } = require('./helpers');
+const { app, ready, request, q, createUser, login, visitorToken, tmp } = require('./helpers');
 const articles = require('../src/services/articles');
 const { outbox } = require('../src/lib/mailer');
 const time = require('../src/lib/time');
 
-createUser('admin'); createUser('chief'); createUser('editor'); createUser('journalist'); createUser('journalist', 'other@test.local');
-const sectionId = q.val("SELECT id FROM sections WHERE slug = 'economy'");
-const subSectionId = q.val("SELECT id FROM sections WHERE slug = 'markets'");
-const regionId = q.val("SELECT id FROM regions WHERE slug = 'souss-massa'");
-const cityId = q.val("SELECT id FROM cities WHERE slug = 'agadir'");
+let sectionId; let subSectionId; let regionId; let cityId;
+test.before(async () => {
+  await ready;
+  for (const r of ['admin', 'chief', 'editor', 'journalist']) await createUser(r);
+  await createUser('journalist', 'other@test.local');
+  sectionId = await q.val("SELECT id FROM sections WHERE slug = 'economy'");
+  subSectionId = await q.val("SELECT id FROM sections WHERE slug = 'markets'");
+  regionId = await q.val("SELECT id FROM regions WHERE slug = 'souss-massa'");
+  cityId = await q.val("SELECT id FROM cities WHERE slug = 'agadir'");
+});
 const enc = (s) => encodeURI(s);
 
 test('editorial workflow: draft → review → changes → approve → schedule → auto-publish → correct → unpublish', async () => {
@@ -30,7 +35,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   });
   assert.equal(r.status, 302);
   const id = Number(/\/admin\/articles\/(\d+)\/edit/.exec(r.headers.location)[1]);
-  let a = q.get('SELECT * FROM articles WHERE id = ?', id);
+  let a = await q.get('SELECT * FROM articles WHERE id = ?', id);
   assert.equal(a.status, 'draft');
   assert.ok(!a.body.includes('<script'), 'script stripped');
   assert.ok(!a.body.includes('onerror'), 'event handler stripped');
@@ -53,7 +58,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   assert.equal(r.status, 403);
   r = await j.post(`/admin/articles/${id}/action`).type('form').send({ _csrf: j.csrf, action: 'submit' });
   assert.equal(r.status, 302);
-  assert.equal(q.val('SELECT status FROM articles WHERE id = ?', id), 'review');
+  assert.equal(await q.val('SELECT status FROM articles WHERE id = ?', id), 'review');
 
   // Journalist can no longer edit while in review
   r = await j.post(`/admin/articles/${id}`).type('form').send({ _csrf: j.csrf, title: 'محاولة تعديل غير مسموح', section_id: subSectionId });
@@ -64,7 +69,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   assert.equal(r.status, 422);
   r = await ed.post(`/admin/articles/${id}/action`).type('form').send({ _csrf: ed.csrf, action: 'request_changes', note: 'أضف رقم السنة الماضية للمقارنة.' });
   assert.equal(r.status, 302);
-  a = q.get('SELECT * FROM articles WHERE id = ?', id);
+  a = await q.get('SELECT * FROM articles WHERE id = ?', id);
   assert.equal(a.status, 'changes_requested');
   assert.match(a.review_notes, /السنة الماضية/);
 
@@ -74,12 +79,12 @@ test('editorial workflow: draft → review → changes → approve → schedule 
     type: 'report', section_id: subSectionId, tags: 'الفلاحة، التصدير', regions: regionId, cities: cityId,
   });
   assert.equal(r.status, 302);
-  assert.equal(q.val('SELECT status FROM articles WHERE id = ?', id), 'review');
+  assert.equal(await q.val('SELECT status FROM articles WHERE id = ?', id), 'review');
 
   // 5. Editor approves but cannot publish
   r = await ed.post(`/admin/articles/${id}/action`).type('form').send({ _csrf: ed.csrf, action: 'approve' });
   assert.equal(r.status, 302);
-  assert.equal(q.val('SELECT status FROM articles WHERE id = ?', id), 'approved');
+  assert.equal(await q.val('SELECT status FROM articles WHERE id = ?', id), 'approved');
   r = await ed.post(`/admin/articles/${id}/action`).type('form').send({ _csrf: ed.csrf, action: 'publish' });
   assert.equal(r.status, 403);
 
@@ -89,22 +94,22 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   const future = new Date(Date.now() + 3600e3);
   r = await chief.post(`/admin/articles/${id}/action`).type('form').send({ _csrf: chief.csrf, action: 'schedule', scheduled_at: time.toLocalInput(future) });
   assert.equal(r.status, 302);
-  a = q.get('SELECT * FROM articles WHERE id = ?', id);
+  a = await q.get('SELECT * FROM articles WHERE id = ?', id);
   assert.equal(a.status, 'scheduled');
   assert.ok(Math.abs(new Date(a.scheduled_at) - future) < 60e3, 'Morocco local input converted to the right UTC instant');
 
   // Not public before its time
-  assert.equal(articles.runScheduler(new Date()), 0);
+  assert.equal(await articles.runScheduler(new Date()), 0);
   r = await visitor.get(`/news/${id}-${enc(a.slug)}`);
   assert.equal(r.status, 404);
 
   // 7. Scheduler publishes when due
-  assert.equal(articles.runScheduler(new Date(Date.now() + 2 * 3600e3)), 1);
-  a = q.get('SELECT * FROM articles WHERE id = ?', id);
+  assert.equal(await articles.runScheduler(new Date(Date.now() + 2 * 3600e3)), 1);
+  a = await q.get('SELECT * FROM articles WHERE id = ?', id);
   assert.equal(a.status, 'published');
   assert.equal(a.published_at, a.published_at && new Date(a.published_at).toISOString(), 'published at its scheduled time');
   // simulate that the scheduled time has passed in real time
-  q.run('UPDATE articles SET published_at = ? WHERE id = ?', new Date(Date.now() - 3600e3).toISOString(), id);
+  await q.run('UPDATE articles SET published_at = ? WHERE id = ?', new Date(Date.now() - 3600e3).toISOString(), id);
   const url = `/news/${id}-${enc(a.slug)}`;
   r = await visitor.get(url);
   assert.equal(r.status, 200);
@@ -143,7 +148,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   assert.ok(oldSlug !== 'tomato-exports-souss-massa');
 
   // Revisions recorded, restore requires chief
-  const revs = q.all('SELECT id, action FROM revisions WHERE article_id = ? ORDER BY id', id);
+  const revs = await q.all('SELECT id, action FROM revisions WHERE article_id = ? ORDER BY id', id);
   assert.ok(revs.length >= 8);
   r = await ed.post(`/admin/articles/${id}/revisions/${revs[0].id}/restore`).type('form').send({ _csrf: ed.csrf });
   assert.equal(r.status, 403);
@@ -160,7 +165,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   assert.match(r.text, /لا توجد نتائج/);
 
   // Audit trail
-  const actions = q.all("SELECT action FROM audit_log WHERE entity = 'article' AND entity_id = ?", id).map((x) => x.action);
+  const actions = (await q.all("SELECT action FROM audit_log WHERE entity = 'article' AND entity_id = ?", id)).map((x) => x.action);
   for (const act of ['article.create', 'article.submit', 'article.request_changes', 'article.approve', 'article.schedule', 'article.auto_publish', 'article.update', 'article.unpublish']) assert.ok(actions.includes(act), act);
 });
 
@@ -193,18 +198,18 @@ test('role permissions are enforced on the server', async () => {
   assert.equal(r.status, 422);
   r = await admin.post('/admin/m/users').type('form').send({ _csrf: admin.csrf, name: 'New', email: 'new@test.local', role: 'journalist', password: 'Strong-Pass-999', active: '1' });
   assert.equal(r.status, 302);
-  assert.equal(q.val("SELECT role FROM users WHERE email = 'new@test.local'"), 'journalist');
+  assert.equal(await q.val("SELECT role FROM users WHERE email = 'new@test.local'"), 'journalist');
 
   // Journalist cannot view another journalist's draft
-  const otherId = q.val("SELECT id FROM users WHERE email = 'other@test.local'");
-  const aid = articles.save({ id: otherId, role: 'journalist' }, null, { title: 'مسودة صحفي آخر للاختبار', section_id: sectionId });
+  const otherId = await q.val("SELECT id FROM users WHERE email = 'other@test.local'");
+  const aid = await articles.save({ id: otherId, role: 'journalist' }, null, { title: 'مسودة صحفي آخر للاختبار', section_id: sectionId });
   assert.equal((await j.get(`/admin/articles/${aid}/edit`)).status, 403);
   assert.equal((await ed.get(`/admin/articles/${aid}/edit`)).status, 200);
 
   // CSRF required for staff actions
   r = await chief.post(`/admin/articles/${aid}/action`).type('form').send({ action: 'publish' });
   assert.equal(r.status, 403);
-  assert.equal(q.val('SELECT status FROM articles WHERE id = ?', aid), 'draft');
+  assert.equal(await q.val('SELECT status FROM articles WHERE id = ?', aid), 'draft');
 
   // Wrong password
   const page = await anon.get('/admin/login');
@@ -223,7 +228,7 @@ test('contact, tip, correction forms store requests and show confirmation', asyn
   r = await v.post('/contact').type('form').send({ _csrf: token, name: 'سلمى', email: 'salma@example.com', subject: 'سؤال', message: 'أود الاستفسار عن طريقة المساهمة بمقالات رأي.' });
   assert.equal(r.status, 200);
   assert.match(r.text, /MBN-\d{6}/);
-  assert.ok(q.get("SELECT 1 FROM submissions WHERE kind = 'contact' AND email = 'salma@example.com'"));
+  assert.ok(await q.get("SELECT 1 FROM submissions WHERE kind = 'contact' AND email = 'salma@example.com'"));
 
   token = await visitorToken(v, '/correction?url=/news/1-x');
   r = await v.post('/correction').type('form').send({ _csrf: token, name: 'قارئ', email: 'r@example.com', message: 'الرقم الوارد في الفقرة الثانية خاطئ.' });
@@ -236,17 +241,17 @@ test('contact, tip, correction forms store requests and show confirmation', asyn
   assert.equal(r.status, 200, 'anonymous tip allowed');
   r = await v.post('/tip').type('form').send({ _csrf: token, website: 'spam', message: 'spam spam spam spam' });
   assert.equal(r.status, 200);
-  assert.equal(q.val("SELECT COUNT(*) FROM submissions WHERE message LIKE 'spam%'"), 0, 'honeypot drops bots');
+  assert.equal(await q.val("SELECT COUNT(*) FROM submissions WHERE message LIKE 'spam%'"), 0, 'honeypot drops bots');
 
   // Editor processes it in the inbox
   const ed = await login('editor');
-  const sid = q.val("SELECT id FROM submissions WHERE kind = 'correction'");
+  const sid = await q.val("SELECT id FROM submissions WHERE kind = 'correction'");
   r = await ed.get('/admin/inbox?kind=correction');
   assert.match(r.text, /طلب تصحيح/);
-  const editorId = q.val("SELECT id FROM users WHERE email = 'editor@test.local'");
+  const editorId = await q.val("SELECT id FROM users WHERE email = 'editor@test.local'");
   r = await ed.post(`/admin/inbox/${sid}`).type('form').send({ _csrf: ed.csrf, status: 'in_progress', assigned_to: editorId, note: 'تم التحقق مع الصحفي.' });
   assert.equal(r.status, 302);
-  const s = q.get('SELECT * FROM submissions WHERE id = ?', sid);
+  const s = await q.get('SELECT * FROM submissions WHERE id = ?', sid);
   assert.equal(s.status, 'in_progress');
   assert.equal(s.assigned_to, editorId);
   assert.match(s.internal_notes, /تم التحقق/);
@@ -259,20 +264,20 @@ test('newsletter: subscribe, confirm by email, unsubscribe', async () => {
   assert.equal(r.status, 422);
   r = await v.post('/newsletter').type('form').send({ _csrf: token, email: 'Reader@Example.com' });
   assert.equal(r.status, 200);
-  let sub = q.get("SELECT * FROM subscribers WHERE email = 'reader@example.com'");
+  let sub = await q.get("SELECT * FROM subscribers WHERE email = 'reader@example.com'");
   assert.equal(sub.status, 'pending');
   const mail = outbox.filter((m) => m.to === 'reader@example.com').pop();
   assert.ok(mail, 'confirmation email sent');
   const link = /\/newsletter\/confirm\/[a-f0-9]+/.exec(mail.text)[0];
   r = await v.get(link);
   assert.equal(r.status, 200);
-  sub = q.get('SELECT * FROM subscribers WHERE id = ?', sub.id);
+  sub = await q.get('SELECT * FROM subscribers WHERE id = ?', sub.id);
   assert.equal(sub.status, 'active');
   r = await v.get(`/newsletter/unsubscribe/${sub.token}`);
   assert.equal(r.status, 200);
   r = await v.post(`/newsletter/unsubscribe/${sub.token}`).type('form').send({ _csrf: token });
   assert.equal(r.status, 200);
-  assert.equal(q.val('SELECT status FROM subscribers WHERE id = ?', sub.id), 'unsubscribed');
+  assert.equal(await q.val('SELECT status FROM subscribers WHERE id = ?', sub.id), 'unsubscribed');
   assert.equal((await v.get('/newsletter/confirm/deadbeef')).status, 404);
 });
 
@@ -281,11 +286,14 @@ test('media uploads: images resized, unsafe types rejected', async () => {
   const png = await sharp({ create: { width: 1800, height: 1000, channels: 3, background: '#b3121f' } }).png().toBuffer();
   let r = await j.post(`/admin/media/upload?_csrf=${j.csrf}`).set('Accept', 'application/json').attach('files', png, 'photo.png').field('alt', 'صورة اختبار').field('rights_holder', 'MBNNEWS');
   assert.equal(r.status, 200);
-  const m = q.get('SELECT * FROM media WHERE id = ?', r.body.ids[0]);
+  const m = await q.get('SELECT * FROM media WHERE id = ?', r.body.ids[0]);
   assert.equal(m.mime, 'image/webp');
   assert.equal(m.alt, 'صورة اختبار');
   assert.ok(JSON.parse(m.variants).length >= 4, 'responsive variants generated');
-  assert.ok(fs.existsSync(path.join(tmp, 'uploads', m.filename)));
+  assert.ok(await q.get('SELECT 1 FROM media_files WHERE path = ?', m.filename), 'file stored in the database');
+  const img = await j.get(`/uploads/${m.filename}`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers['content-type'], 'image/webp');
 
   r = await j.post(`/admin/media/upload?_csrf=${j.csrf}`).set('Accept', 'application/json').attach('files', Buffer.from('<svg onload="alert(1)"/>'), 'x.svg');
   assert.equal(r.status, 400);
@@ -314,7 +322,7 @@ test('public pages, empty states, 404 and breaking news', async () => {
   assert.equal(r.status, 302);
   r = await v.get('/');
   assert.match(r.text, /زلزال خفيف/);
-  const bid = q.val("SELECT id FROM breaking_news WHERE text LIKE 'زلزال%'");
+  const bid = await q.val("SELECT id FROM breaking_news WHERE text LIKE 'زلزال%'");
   await chief.post(`/admin/m/breaking/${bid}/toggle`).type('form').send({ _csrf: chief.csrf });
   r = await v.get('/');
   assert.doesNotMatch(r.text, /زلزال خفيف/, 'manual stop');

@@ -4,9 +4,10 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY . .
-RUN mkdir -p /data /uploads && chown -R node:node /data /uploads
+RUN mkdir -p /data && chown -R node:node /data
 USER node
-ENV DATABASE_PATH=/data/mbnnews.db UPLOAD_DIR=/uploads PORT=3000
-VOLUME ["/data", "/uploads"]
+# Set DATABASE_URL for PostgreSQL; otherwise embedded PGlite is stored in /data
+ENV DATABASE_PATH=/data/pgdata PORT=3000
+VOLUME ["/data"]
 EXPOSE 3000
 CMD ["npm", "start"]

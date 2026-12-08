@@ -12,12 +12,13 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning src/server.js",
     "migrate": "node --disable-warning=ExperimentalWarning scripts/migrate.js",
     "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
-    "seed:base": "node --disable-warning=ExperimentalWarning scripts/seed-base.js",
+    "seed:base": "node --disable-warning=ExperimentalWarning scripts/migrate.js",
     "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
     "demo:remove": "node --disable-warning=ExperimentalWarning scripts/remove-demo.js",
     "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/app.test.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@fontsource/noto-kufi-arabic": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
     "cookie-parser": "^1.4.7",
@@ -28,6 +29,7 @@
     "helmet": "^8.3.1",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.5",
+    "pg": "^8.23.1",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6"
   },

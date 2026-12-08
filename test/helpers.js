@@ -5,7 +5,7 @@ const path = require('path');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mbnnews-test-'));
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_PATH = path.join(tmp, 'test.db');
+delete process.env.DATABASE_URL;
 process.env.UPLOAD_DIR = path.join(tmp, 'uploads');
 process.env.MAIL_TRANSPORT = 'log';
 process.env.RATE_LOGIN_MAX = '1000';
@@ -14,7 +14,8 @@ process.env.SITE_URL = 'http://test.local';
 
 const request = require('supertest');
 const { bootstrap } = require('../src/bootstrap');
-bootstrap();
+// In-memory embedded PostgreSQL for tests
+const ready = bootstrap({ target: ':memory:' });
 const { createApp } = require('../src/app');
 const { q } = require('../src/db');
 const { hashPassword } = require('../src/lib/auth');
@@ -22,9 +23,9 @@ const { hashPassword } = require('../src/lib/auth');
 const app = createApp();
 const PASSWORD = 'Test-Pass-12345';
 
-function createUser(role, email = `${role}@test.local`) {
-  const id = Number(q.run('INSERT INTO users(email, name, password_hash, role) VALUES (?,?,?,?)', email, `${role} user`, hashPassword(PASSWORD), role).lastInsertRowid);
-  q.run('INSERT INTO authors(name, slug, user_id) VALUES (?,?,?)', `${role} user`, `author-${role}-${id}`, id);
+async function createUser(role, email = `${role}@test.local`) {
+  const id = Number((await q.run('INSERT INTO users(email, name, password_hash, role) VALUES (?,?,?,?)', email, `${role} user`, hashPassword(PASSWORD), role)).lastInsertRowid);
+  await q.run('INSERT INTO authors(name, slug, user_id) VALUES (?,?,?)', `${role} user`, `author-${role}-${id}`, id);
   return id;
 }
 
@@ -45,4 +46,4 @@ async function visitorToken(agent, url = '/contact') {
   return tokenFrom(r.text);
 }
 
-module.exports = { app, request, q, createUser, login, visitorToken, tokenFrom, tmp };
+module.exports = { app, ready, request, q, createUser, login, visitorToken, tokenFrom, tmp };

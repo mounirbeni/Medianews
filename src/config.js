@@ -15,7 +15,10 @@ const config = {
   siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
   siteName: 'MBNNEWS',
   timezone: 'Africa/Casablanca',
-  dbPath: resolve(process.env.DATABASE_PATH, './data/mbnnews.db'),
+  // PostgreSQL connection string (production, e.g. Neon). Without it, an embedded PostgreSQL (PGlite) is stored in DATABASE_PATH.
+  databaseUrl: process.env.DATABASE_URL || '',
+  dbPath: resolve(process.env.DATABASE_PATH, './data/pgdata'),
+  cronSecret: process.env.CRON_SECRET || '',
   uploadDir: resolve(process.env.UPLOAD_DIR, './uploads'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 50,
   maxImageMb: Number(process.env.MAX_IMAGE_MB) || 10,

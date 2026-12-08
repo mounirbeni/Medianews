@@ -6,7 +6,7 @@ const { isSafeUrl, isEmail } = require('../../lib/util');
 const { sanitizeRich } = require('../../lib/sanitize');
 
 const yesNo = (v) => (v ? 'نعم' : 'لا');
-const topSections = () => q.all('SELECT id, name FROM sections WHERE parent_id IS NULL ORDER BY position, id').map((s) => [s.id, s.name]);
+const topSections = async () => (await q.all('SELECT id, name FROM sections WHERE parent_id IS NULL ORDER BY position, id')).map((s) => [s.id, s.name]);
 
 const ENTITIES = {
   sections: {
@@ -19,7 +19,7 @@ const ENTITIES = {
     fields: [
       { name: 'name', label: 'الاسم', type: 'text', required: true, max: 80 },
       { name: 'slug', label: 'المعرّف في الرابط', type: 'slug', from: 'name', unique: true },
-      { name: 'parent_id', label: 'القسم الأب (للأقسام الفرعية)', type: 'select', int: true, options: () => [['', '— قسم رئيسي —'], ...topSections()] },
+      { name: 'parent_id', label: 'القسم الأب (للأقسام الفرعية)', type: 'select', int: true, options: async () => [['', '— قسم رئيسي —'], ...await topSections()] },
       { name: 'description', label: 'الوصف', type: 'textarea', max: 500 },
       { name: 'position', label: 'الترتيب', type: 'number' },
       { name: 'in_menu', label: 'يظهر في القائمة الرئيسية', type: 'checkbox', default: 1 },
@@ -56,13 +56,13 @@ const ENTITIES = {
     title: 'المدن', single: 'مدينة', table: 'cities', perm: 'taxonomy.manage', orderable: true,
     listSql: 'SELECT c.*, r.name AS region_name, r.slug AS region_slug FROM cities c JOIN regions r ON r.id = c.region_id',
     search: ['c.name', 'r.name'], sorts: { region: 'r.position, c.position, c.name', name: 'c.name' },
-    filter: { key: 'region_id', label: 'الجهة', col: 'c.region_id', options: () => q.all('SELECT id, name FROM regions ORDER BY position').map((r) => [r.id, r.name]) },
+    filter: { key: 'region_id', label: 'الجهة', col: 'c.region_id', options: async () => (await q.all('SELECT id, name FROM regions ORDER BY position')).map((r) => [r.id, r.name]) },
     columns: [{ key: 'name', label: 'المدينة', link: true }, { key: 'region_name', label: 'الجهة' }, { key: 'slug', label: 'الرابط' }],
     publicUrl: (r) => `/region/${r.region_slug}/${r.slug}`,
     fields: [
       { name: 'name', label: 'الاسم', type: 'text', required: true, max: 80 },
       { name: 'slug', label: 'المعرّف في الرابط', type: 'slug', from: 'name', unique: true },
-      { name: 'region_id', label: 'الجهة', type: 'select', int: true, required: true, options: () => q.all('SELECT id, name FROM regions ORDER BY position').map((r) => [r.id, r.name]) },
+      { name: 'region_id', label: 'الجهة', type: 'select', int: true, required: true, options: async () => (await q.all('SELECT id, name FROM regions ORDER BY position')).map((r) => [r.id, r.name]) },
       { name: 'position', label: 'الترتيب', type: 'number' },
     ],
   },
@@ -79,7 +79,7 @@ const ENTITIES = {
       { name: 'bio', label: 'النبذة', type: 'textarea', max: 2000 },
       { name: 'email', label: 'البريد العام (اختياري)', type: 'text', max: 254 },
       { name: 'photo_id', label: 'الصورة', type: 'media', kind: 'image' },
-      { name: 'user_id', label: 'حساب الطاقم المرتبط', type: 'select', int: true, options: () => [['', '— لا شيء —'], ...q.all('SELECT id, name, email FROM users ORDER BY name').map((u) => [u.id, `${u.name} (${u.email})`])] },
+      { name: 'user_id', label: 'حساب الطاقم المرتبط', type: 'select', int: true, options: async () => [['', '— لا شيء —'], ...(await q.all('SELECT id, name, email FROM users ORDER BY name')).map((u) => [u.id, `${u.name} (${u.email})`])] },
     ],
     validate: (d) => (d.email && !isEmail(d.email) ? ['البريد غير صحيح.'] : []),
   },
@@ -178,7 +178,7 @@ const ENTITIES = {
       return e;
     },
     beforeDelete: (row, user) => (row.id === user.id ? 'لا يمكنك حذف حسابك.' : null),
-    afterSave: (id, d, ex) => { if (ex && (!d.active || d.password_hash)) q.run('DELETE FROM sessions WHERE user_id = ?', id); },
+    afterSave: async (id, d, ex) => { if (ex && (!d.active || d.password_hash)) await q.run('DELETE FROM sessions WHERE user_id = ?', id); },
   },
 };
 

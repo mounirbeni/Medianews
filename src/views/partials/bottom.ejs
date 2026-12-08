@@ -41,5 +41,18 @@
   <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
 </div>
 <% } %>
+<nav class="appbar" aria-label="التنقل السريع">
+  <a href="/" class="appbar__i<%= path === '/' ? ' is-on' : '' %>"<%- path === '/' ? ' aria-current="page"' : '' %>><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a href="/latest" class="appbar__i<%= path === '/latest' ? ' is-on' : '' %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><span>الجديد</span></a>
+  <button type="button" class="appbar__i js-sections" aria-controls="mainnav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>الأقسام</span></button>
+  <a href="/regions" class="appbar__i<%= path.startsWith('/region') ? ' is-on' : '' %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>الجهات</span></a>
+  <a href="/search" class="appbar__i<%= path === '/search' ? ' is-on' : '' %>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>بحث</span></a>
+</nav>
+<div class="install" id="install" hidden>
+  <img src="/static/img/icons/icon-192.png" alt="" width="40" height="40">
+  <p><strong>ثبّت تطبيق MBNNEWS</strong><br><span>وصول سريع من الشاشة الرئيسية وقراءة دون اتصال.</span></p>
+  <button type="button" class="btn btn--small" id="install-ok">تثبيت</button>
+  <button type="button" class="install__x" id="install-x" aria-label="إغلاق">×</button>
+</div>
 </body>
 </html>

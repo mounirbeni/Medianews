@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <% const m = meta || {}; const pageTitle = m.title ? (m.title.includes('MBNNEWS') ? m.title : `${m.title} | MBNNEWS`) : 'MBNNEWS'; const canonical = m.canonical ? siteUrl + m.canonical : null; %>
 <title><%= pageTitle %></title>
 <% if (m.description) { %><meta name="description" content="<%= m.description %>"><% } %>
@@ -24,6 +24,13 @@
 <% (m.tags || []).forEach(function(t){ %><meta property="article:tag" content="<%= t %>"><% }) %>
 <link rel="alternate" type="application/rss+xml" title="MBNNEWS" href="/rss.xml">
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#b3121f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MBNNEWS">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/fonts/kufi/arabic-400.css">
 <link rel="stylesheet" href="/fonts/kufi/arabic-700.css">
 <link rel="stylesheet" href="/fonts/naskh/arabic-400.css">
