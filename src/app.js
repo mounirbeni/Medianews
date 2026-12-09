@@ -46,6 +46,8 @@ function createApp({ serverless = false } = {}) {
       },
     },
     crossOriginEmbedderPolicy: false,
+    // no-referrer makes browsers send "Origin: null" on form posts, which fails the same-origin check
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   }));
 
   // Preview deployments must never be indexed

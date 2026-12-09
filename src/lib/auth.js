@@ -75,6 +75,7 @@ function csrfToken(req, res, next) {
 }
 
 function sameOrigin(req) {
+  if (req.get('sec-fetch-site') === 'same-origin') return true;
   const src = req.get('origin') || req.get('referer');
   if (!src || src === 'null') return false;
   let host;
