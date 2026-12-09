@@ -495,3 +495,24 @@ bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
   body{padding-bottom:calc(60px + var(--sb))}
   .appbar__i{height:56px}
 }
+/* v6: native-app shell on phones — page never scrolls; only the content area does.
+   Header and bottom bar are fixed parts of the layout, with nothing under the bar. */
+.appscroll{display:contents}
+.cookie{position:fixed;inset-inline:0;bottom:0;z-index:55;max-width:none;margin:0;border-radius:0;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 14px;background:var(--soft);color:var(--ink);border-top:1px solid var(--line);border-bottom:0}
+.cookie[hidden]{display:none}
+.cookie p{margin:0;font-size:.78rem;line-height:1.5}
+.cookie .btn{padding:3px 12px;font-size:.78rem;min-height:0}
+@media (max-width:760px){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{height:100dvh;min-height:0;padding:0!important;display:flex;flex-direction:column}
+  .masthead{position:relative;top:auto;flex:none}
+  .demo-bar,.breaking{flex:none}
+  .appscroll{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+  .appscroll>main{flex:1 0 auto}.appscroll>*{flex-shrink:0}
+  .cookie{position:static;flex:none;justify-content:space-between;padding:5px 12px}
+  .appbar{position:static!important;flex:none;padding-bottom:0!important;bottom:auto}
+  body.kb-open .appbar,body.fs .appbar{display:none}
+}
+@media (max-width:760px) and (display-mode:standalone){body{height:100lvh}}
+.cookie p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cookie .btn{flex:none}

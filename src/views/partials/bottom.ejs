@@ -35,6 +35,13 @@
   </div>
   <div class="wrap footer__bottom">© <%= new Date().getFullYear() %> MBNNEWS — <%= settings.footer_note %></div>
 </footer>
+</div>
+<% if (settings.cookie_banner === '1') { %>
+<div class="cookie" id="cookie" hidden role="region" aria-label="ملفات تعريف الارتباط">
+  <p>لا تتبّع؛ تفضيلاتك تبقى على جهازك. <a href="/page/cookies">المزيد</a></p>
+  <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
+</div>
+<% } %>
 
 <% const secOn = path === '/sections' || path.startsWith('/section/') || path.startsWith('/region') || path.startsWith('/type/') || path.startsWith('/dossier');
    const tabs = [['/', 'الرئيسية', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', path === '/'],

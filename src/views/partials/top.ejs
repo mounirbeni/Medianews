@@ -46,12 +46,6 @@
 </head>
 <body>
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
-<% if (settings.cookie_banner === '1') { %>
-<div class="cookie" id="cookie" hidden role="region" aria-label="ملفات تعريف الارتباط">
-  <p>لا نستعمل ملفات تتبّع؛ نحفظ تفضيلاتك (مثل الوضع الليلي) على جهازك فقط. <a href="/page/cookies">اعرف المزيد</a></p>
-  <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
-</div>
-<% } %>
 <% if (typeof demoView !== 'undefined' && demoView) { %><div class="demo-bar" role="status">وضع العرض التجريبي — تظهر هنا مواد «محتوى تجريبي» لك وحدك، ولا يراها الزوار. <a href="/admin/demo">إدارة العرض</a></div><% } %>
 <% if (breaking && breaking.length) { %>
 <div class="breaking" role="region" aria-label="أخبار عاجلة">
@@ -105,4 +99,5 @@
     </ul>
   </nav>
 </header>
+<div class="appscroll" id="appscroll">
 <main id="main" tabindex="-1">

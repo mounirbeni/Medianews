@@ -85,6 +85,13 @@
     });
   });
 
+  // On phones the page itself does not scroll: #appscroll does (app shell). Elsewhere the window scrolls.
+  var sc = document.getElementById('appscroll');
+  var shell = function () { return sc && getComputedStyle(sc).overflowY === 'auto'; };
+  var getY = function () { return shell() ? sc.scrollTop : window.scrollY; };
+  var setY = function (y) { if (shell()) sc.scrollTop = y; else window.scrollTo(0, y); };
+  var viewH = function () { return shell() ? sc.clientHeight : window.innerHeight; };
+
   // Header shadow once the page scrolls + reading progress on articles
   var head = document.querySelector('.masthead');
   var bar = document.querySelector('.read-progress span');
@@ -92,15 +99,17 @@
   var ticking = false;
   var onScroll = function () {
     ticking = false;
-    if (head) head.classList.toggle('is-stuck', window.scrollY > 8);
+    if (head) head.classList.toggle('is-stuck', getY() > 8);
     if (bar && art) {
       var r = art.getBoundingClientRect();
-      var total = r.height - window.innerHeight;
+      var total = r.height - viewH();
       var p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
       bar.style.transform = 'scaleX(' + p + ')';
     }
   };
-  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  var onS = function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } };
+  window.addEventListener('scroll', onS, { passive: true });
+  if (sc) sc.addEventListener('scroll', onS, { passive: true });
   onScroll();
 
   // Readership counter: one beacon per article per browser session
@@ -261,8 +270,8 @@
   var nav0 = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
   var back = nav0 ? nav0.type === 'back_forward' : (performance.navigation && performance.navigation.type === 2);
   var y = Number(sessionStorage.getItem(key) || 0);
-  if (back && y) { window.scrollTo(0, y); window.addEventListener('load', function () { window.scrollTo(0, y); }); }
-  var saveY = function () { try { sessionStorage.setItem(key, String(window.scrollY)); } catch (e) { /* ignore */ } };
+  if (back && y) { var tries = 0; var again = function () { setY(y); if (Math.abs(getY() - y) > 2 && tries++ < 30) setTimeout(again, 80); }; again(); window.addEventListener('load', again); }
+  var saveY = function () { try { sessionStorage.setItem(key, String(getY())); } catch (e) { /* ignore */ } };
   window.addEventListener('pagehide', saveY);
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) saveY(); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) { body.classList.remove('kb-open'); } });
