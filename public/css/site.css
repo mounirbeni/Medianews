@@ -490,5 +490,8 @@ bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
 @media (max-width:760px){
   body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
   body>main{flex:1 0 auto}
-  .appbar{padding-bottom:max(env(safe-area-inset-bottom),6px)}
+  :root{--sb:max(calc(env(safe-area-inset-bottom) - 24px),4px)}
+  .appbar{padding-bottom:var(--sb)}
+  body{padding-bottom:calc(60px + var(--sb))}
+  .appbar__i{height:56px}
 }
