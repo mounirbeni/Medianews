@@ -516,3 +516,8 @@ bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
 @media (max-width:760px) and (display-mode:standalone){body{height:100lvh}}
 .cookie p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cookie .btn{flex:none}
+/* v6.1: installed app — keep the header clear of the status bar whatever style iOS applies */
+@media (display-mode:standalone){
+  body{padding-top:env(safe-area-inset-top)!important}
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#08090a;z-index:100}
+}
