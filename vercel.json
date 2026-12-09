@@ -19,7 +19,7 @@
   "crons": [
     {
       "path": "/cron/publish",
-      "schedule": "17 4 * * *"
+      "schedule": "* * * * *"
     }
   ],
   "git": {
