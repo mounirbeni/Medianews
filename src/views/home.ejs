@@ -16,13 +16,14 @@
     </section>
     <% } %>
     <% if (popular.length) { %>
-    <section class="block block--popular" aria-labelledby="b-popular">
+    <section class="block block--popular desk-only" aria-labelledby="b-popular">
       <header class="block__head"><h2 id="b-popular">الأكثر قراءة</h2></header>
       <ol class="popular"><% popular.forEach(function(p){ %><li><div><a href="<%= p.url %>"><%= p.title %></a><% if (p.section_name) { %><span class="card__meta"><%= p.section_name %></span><% } %></div></li><% }) %></ol>
     </section>
     <% } %>
   </div>
 <% } %>
+<% minute.forEach(function(b){ if (hasBlock(b)) { %><%- include('partials/home-block', { b }) %><% } }) %>
 <% if (regionsBlock && regionsBlock.regions.length) { %>
   <section class="regionpick" aria-labelledby="b-regions">
     <h2 id="b-regions"><%= regionsBlock.title %></h2>
@@ -38,7 +39,13 @@
   </section>
 <% } %>
 <% featured.concat(rest).forEach(function(b){ if (!hasBlock(b)) return; %><%- include('partials/home-block', { b }) %><% }) %>
-<% if (!lead && !hasBlock(latest) && !featured.concat(rest).some(hasBlock)) { %>
+<% if (popular.length) { %>
+  <section class="block block--popular m-only" aria-labelledby="b-popular-m">
+    <header class="block__head"><h2 id="b-popular-m">الأكثر قراءة</h2></header>
+    <ol class="popular"><% popular.forEach(function(p){ %><li><div><a href="<%= p.url %>"><%= p.title %></a><% if (p.section_name) { %><span class="card__meta"><%= p.section_name %></span><% } %></div></li><% }) %></ol>
+  </section>
+<% } %>
+<% if (!lead && !hasBlock(latest) && !minute.concat(featured, rest).some(hasBlock)) { %>
   <div class="empty"><h2>لا توجد أخبار منشورة حاليًا</h2><p>ستظهر هنا آخر أخبار MBNNEWS فور نشرها. عد قريبًا.</p></div>
 <% } %>
 </div>

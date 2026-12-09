@@ -25,6 +25,11 @@
       </span>
       <span class="byline__read">⏱ <%= a.readMin %> <%= a.readMin === 1 ? 'دقيقة' : a.readMin === 2 ? 'دقيقتان' : a.readMin <= 10 ? 'دقائق' : 'دقيقة' %> قراءة</span>
     </div>
+    <div class="art-actions">
+      <button type="button" class="btn btn--ghost btn--small save-btn" aria-pressed="false" data-url="<%= a.url %>" data-title="<%= a.title %>" data-img="<%= a.image ? thumbUrl(a.image, 320) : '' %>" data-section="<%= a.section_name || '' %>" data-date="<%= t.date(a.published_at) %>"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg> <span>حفظ</span></button>
+      <button type="button" class="btn btn--ghost btn--small js-native-share" hidden data-url="<%= siteUrl + a.url %>" data-title="<%= a.title %>"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg> مشاركة</button>
+      <button type="button" class="btn btn--ghost btn--small" data-copy="<%= siteUrl + a.url %>">نسخ الرابط</button>
+    </div>
     <% if (a.correction_note) { %><aside class="correction" role="note"><strong>تصحيح<% if (a.corrected_at) { %> (<%= t.dateTime(a.corrected_at) %>)<% } %>:</strong> <%= a.correction_note %></aside><% } %>
   </header>
 
@@ -87,6 +92,7 @@
 
       <div class="share" aria-label="مشاركة">
         <% const full = siteUrl + a.url; const enc = encodeURIComponent(full); const encT = encodeURIComponent(a.title); %>
+        <button type="button" class="btn btn--ghost save-btn" aria-pressed="false" data-url="<%= a.url %>" data-title="<%= a.title %>" data-img="<%= a.image ? thumbUrl(a.image, 320) : '' %>" data-section="<%= a.section_name || '' %>" data-date="<%= t.date(a.published_at) %>"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg> <span>حفظ</span></button>
         <button type="button" class="btn btn--ghost" data-copy="<%= full %>">نسخ الرابط</button>
         <a class="btn btn--ghost" href="https://www.facebook.com/sharer/sharer.php?u=<%= enc %>" target="_blank" rel="noopener">فيسبوك</a>
         <a class="btn btn--ghost" href="https://twitter.com/intent/tweet?url=<%= enc %>&text=<%= encT %>" target="_blank" rel="noopener">X</a>

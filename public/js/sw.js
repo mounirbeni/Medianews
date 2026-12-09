@@ -1,13 +1,25 @@
 /* MBNNEWS service worker: offline reading of visited pages + fast static assets */
 'use strict';
-var VERSION = 'v3';
+var VERSION = 'v4';
 var PAGES = 'mbn-pages-' + VERSION;
 var ASSETS = 'mbn-assets-' + VERSION;
-var PRECACHE = ['/offline', '/static/css/site.css', '/static/js/site.js', '/static/js/theme.js', '/static/img/brand/favicon-32.png', '/static/img/icons/icon-192.png',
-  '/fonts/kufi/arabic-400.css', '/fonts/kufi/arabic-700.css', '/fonts/naskh/arabic-400.css', '/fonts/naskh/arabic-700.css'];
+var PRECACHE = ['/offline', '/saved', '/fonts/kufi/arabic-400.css', '/fonts/kufi/arabic-700.css', '/fonts/naskh/arabic-400.css', '/fonts/naskh/arabic-700.css'];
 
+// Pre-cache the offline/saved pages and the exact (versioned) CSS/JS/icons they reference
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(ASSETS).then(function (c) { return c.addAll(PRECACHE); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(Promise.all([caches.open(PAGES), caches.open(ASSETS)]).then(function (c) {
+    return Promise.all(PRECACHE.map(function (u) {
+      return fetch(u, { credentials: 'omit' }).then(function (res) {
+        if (!res.ok) return null;
+        var isPage = u === '/offline' || u === '/saved';
+        if (!isPage) return c[1].put(u, res);
+        return res.clone().text().then(function (html) {
+          var refs = html.match(/\/(static|fonts)\/[^"' )]+/g) || [];
+          return Promise.all([c[0].put(u, res)].concat(refs.map(function (r) { return c[1].add(r.replace(/&amp;/g, '&')).catch(function () {}); })));
+        });
+      }).catch(function () {});
+    }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {

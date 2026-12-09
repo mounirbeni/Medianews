@@ -54,9 +54,17 @@ router.get('/', async (req, res) => {
     const ids = new Set(withNews.map((r) => r.id));
     regionsBlock.regions = (regionsBlock.regions || []).filter((r) => ids.has(r.id));
   }
-  const featured = ['minute', 'explain', 'dossiers'].flatMap(take);
+  const minute = take('minute');
+  const featured = ['explain', 'dossiers'].flatMap(take);
   const rest = blocks.filter((b) => !['hero', 'latest', 'regions', 'minute', 'explain', 'dossiers'].includes(b.kind));
-  res.render('home', { lead, latest, regionsBlock, featured, rest, popular });
+  // No article twice on the page: earlier blocks win (lead → latest → minute → the rest)
+  const seen = new Set(lead ? [lead.id] : []);
+  for (const b of [latest, ...minute, ...featured, ...rest]) {
+    if (!b || !b.items) continue;
+    b.items = b.items.filter((a) => !seen.has(a.id));
+    b.items.forEach((a) => seen.add(a.id));
+  }
+  res.render('home', { lead, latest, regionsBlock, minute, featured, rest, popular: popular.length >= 3 ? popular : [] });
 });
 
 // ---------- Latest ----------
@@ -279,9 +287,22 @@ router.post('/push/unsubscribe', async (req, res) => {
 });
 
 // ---------- Offline fallback (served by the service worker when there is no connection) ----------
+// ---------- App pages (phone navigation) ----------
+router.get('/sections', async (req, res) => {
+  res.locals.meta = { title: 'الأقسام', description: 'كل أقسام MBNNEWS وجهات المغرب ومدنها.', canonical: '/sections' };
+  res.render('sections', { tree: await site.sectionsTree(), regions: await regionsWithCities(), TYPES: articles.TYPES });
+});
+router.get('/more', (req, res) => {
+  res.locals.meta = { title: 'المزيد', description: 'صفحات الجريدة والتواصل والإعدادات.', canonical: '/more' };
+  res.render('more');
+});
+router.get('/saved', (req, res) => {
+  res.locals.meta = { title: 'المحفوظات', noindex: true };
+  res.render('saved');
+});
 router.get('/offline', (req, res) => {
   res.locals.meta = { title: 'لا يوجد اتصال', noindex: true };
-  res.render('message', { title: 'أنت غير متصل بالإنترنت', text: 'تعذّر تحميل هذه الصفحة. يمكنك قراءة الصفحات التي فتحتها سابقًا، أو إعادة المحاولة عند عودة الاتصال.', back: '/' });
+  res.render('offline');
 });
 
 // ---------- Static pages ----------

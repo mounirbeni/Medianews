@@ -13,13 +13,14 @@
   "theme_color": "#b3121f",
   "categories": ["news"],
   "icons": [
-    { "src": "/static/img/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/static/img/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/static/img/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/static/img/icons/icon-192.png?v=5", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/icons/icon-512.png?v=5", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/img/icons/maskable-512.png?v=5", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "آخر الأخبار", "url": "/latest", "icons": [{ "src": "/static/img/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "الجهات", "url": "/regions", "icons": [{ "src": "/static/img/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "بحث", "url": "/search", "icons": [{ "src": "/static/img/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "آخر الأخبار", "url": "/latest", "icons": [{ "src": "/static/img/icons/icon-192.png?v=5", "sizes": "192x192" }] },
+    { "name": "الأقسام", "url": "/sections", "icons": [{ "src": "/static/img/icons/icon-192.png?v=5", "sizes": "192x192" }] },
+    { "name": "المحفوظات", "url": "/saved", "icons": [{ "src": "/static/img/icons/icon-192.png?v=5", "sizes": "192x192" }] },
+    { "name": "بحث", "url": "/search", "icons": [{ "src": "/static/img/icons/icon-192.png?v=5", "sizes": "192x192" }] }
   ]
 }

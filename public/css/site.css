@@ -441,3 +441,50 @@ figcaption{font-size:.85rem;color:var(--muted);padding-top:6px}
 @media (max-width:760px){.logo__img{height:32px}}
 @media (max-width:420px){.logo__img{height:26px}}
 .demo-tag{display:inline-block;background:#fff4d6;color:#7a4b00;border:1px dashed #c98a00;border-radius:4px;padding:0 .4em;font-size:.75rem;font-weight:700;margin-inline-end:.4em}[data-theme=dark] .demo-tag{background:#3a2c00;color:#ffd77a}
+/* ---------- v5: phone app shell ---------- */
+.masthead__search button .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+.m-tools{display:none}
+.icon-btn[aria-current="page"]{border-color:var(--red);color:var(--red)}
+.apppage{max-width:760px}
+.appgroup{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px}
+.appgroup h2{font:700 1rem var(--ui);margin:0 0 10px;color:var(--muted)}
+.applist{list-style:none;margin:0;padding:0}
+.applist>li{border-top:1px solid var(--line);padding:11px 0}.applist>li:first-child{border-top:0;padding-top:2px}
+.applist>li>a,.applist summary{font:700 1.02rem var(--ui);color:var(--ink);text-decoration:none;display:block;min-height:28px}
+.applist summary{cursor:pointer;list-style-position:inside}
+.applist .chips{margin-top:8px}
+.applist--links>li>a::after{content:"‹";float:left;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;border:0;margin:0 0 10px;padding:0}
+.seg label{flex:1 1 120px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font:600 .92rem var(--ui)}
+.seg label:has(input:checked){border-color:var(--red);color:var(--red)}
+.ios-help ol,.appgroup details ol{margin:8px 0 0;padding-inline-start:22px;line-height:1.9}
+.appgroup details{margin-top:8px}.appgroup details summary{cursor:pointer;font-weight:700}
+.saved-list{list-style:none;margin:0;padding:0}
+.saved-list li{display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:12px 0}
+.saved-list img{width:96px;height:64px;object-fit:cover;border-radius:6px;flex:none;background:var(--soft)}
+.saved-list .si{flex:1;min-width:0}.saved-list .si a{font:700 1rem/1.5 var(--ui);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.saved-list .si small{display:block;color:var(--muted);margin-top:4px}
+.saved-list button{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:6px 10px;cursor:pointer;font:600 .8rem var(--ui);flex:none}
+.save-btn[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1.2em 0;max-width:100%}
+.table-wrap table{margin:0;min-width:480px}
+.prose{overflow-wrap:break-word}
+.prose img,.prose iframe,.prose video{max-width:100%}
+bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
+@media (max-width:760px){
+  .desk-only,.masthead__date,.masthead__search,.masthead__tools,.nav-toggle,.mainnav,.mainnav.is-open{display:none!important}
+  .masthead{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--line)}
+  .masthead__top{grid-template-columns:1fr auto;padding-top:8px;padding-bottom:8px}
+  .m-tools{display:flex;gap:8px;grid-column:2;grid-row:1;justify-self:end}
+  .footer{padding:0;margin-bottom:0}.footer__bottom{padding:14px 16px;margin-top:0;border-top:0;font-size:.8rem}
+  body.kb-open,body.fs{padding-bottom:0}
+  body.kb-open .appbar,body.fs .appbar{display:none}
+  .appbar__i span{font-size:.72rem}
+  .apppage{padding-top:6px}
+}
+@media (display-mode:standalone) and (max-width:760px){.masthead{padding-top:env(safe-area-inset-top)}}
+.art-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.btn .ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.save-btn[aria-pressed="true"] .ico{fill:currentColor}
+.m-only{display:none}
+@media (max-width:760px){.m-only{display:block}.newsbar{grid-template-columns:1fr}}

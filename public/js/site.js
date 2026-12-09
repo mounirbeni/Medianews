@@ -68,18 +68,6 @@
     rs.addEventListener('change', function () { fill(false); });
     if (cs.options.length <= 1) fill(true);
   }
-  // Mobile app bar: "sections" opens the main menu
-  document.querySelectorAll('.js-sections').forEach(function (b) {
-    b.addEventListener('click', function () {
-      if (!nav) return;
-      var open = nav.classList.toggle('is-open');
-      if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      b.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  });
-
-
   // Light / dark theme toggle (choice remembered on this device)
   var root = document.documentElement;
   var isDark = function () {
@@ -128,7 +116,7 @@
   }
 
   // Web Push: breaking news alerts
-  var pushBtn = document.querySelector('.js-push');
+  document.querySelectorAll('.js-push').forEach(function (pushBtn) {
   if (pushBtn && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
     var b64 = function (s) {
       var pad = '='.repeat((4 - s.length % 4) % 4);
@@ -162,29 +150,120 @@
       });
     });
   }
+  });
 
   // Progressive Web App: offline support + install prompt
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
   }
-  var box = document.getElementById('install');
-  var deferred = null;
-  var dismissed = false;
-  try { dismissed = localStorage.getItem('mbn_install_x') === '1'; } catch (e) { /* ignore */ }
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    deferred = e;
-    if (box && !dismissed) box.hidden = false;
-  });
-  if (box) {
-    document.getElementById('install-ok').addEventListener('click', function () {
-      box.hidden = true;
-      if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; }); }
-    });
-    document.getElementById('install-x').addEventListener('click', function () {
-      box.hidden = true;
-      try { localStorage.setItem('mbn_install_x', '1'); } catch (e) { /* ignore */ }
+
+  // ---------- App shell (phone) ----------
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+  };
+  var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+
+  // Theme choice on «المزيد»: auto (system) / light / dark
+  var tc = document.getElementById('theme-choice');
+  if (tc) {
+    var cur = 'auto'; try { cur = localStorage.getItem('mbn_theme') || 'auto'; } catch (e) { /* ignore */ }
+    var r0 = tc.querySelector('input[value="' + cur + '"]'); if (r0) r0.checked = true;
+    tc.addEventListener('change', function (e) {
+      var v = e.target.value;
+      try { if (v === 'auto') localStorage.removeItem('mbn_theme'); else localStorage.setItem('mbn_theme', v); } catch (err) { /* ignore */ }
+      if (v === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', v);
     });
   }
-  window.addEventListener('appinstalled', function () { if (box) box.hidden = true; });
+
+  // Install (optional, from «المزيد»)
+  var deferred = null;
+  var ib = document.getElementById('install-btn');
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var st = document.getElementById('app-state');
+  if (standalone && st) st.textContent = 'أنت تستعمل تطبيق MBNNEWS المثبّت.';
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (ib) ib.hidden = false; });
+  if (ib) ib.addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; ib.hidden = true; });
+  });
+  window.addEventListener('appinstalled', function () { if (ib) ib.hidden = true; if (st) st.textContent = 'تم تثبيت التطبيق.'; });
+
+  // Saved articles (device only, no account)
+  var SAVED = 'mbn_saved';
+  var saved = function () { return store.get(SAVED, []); };
+  var syncs = [];
+  document.querySelectorAll('.save-btn').forEach(function (b) {
+    var item = { url: b.getAttribute('data-url'), title: b.getAttribute('data-title'), img: b.getAttribute('data-img') || '', section: b.getAttribute('data-section') || '', date: b.getAttribute('data-date') || '' };
+    var sync = function () {
+      var on = saved().some(function (x) { return x.url === item.url; });
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.querySelector('span').textContent = on ? 'محفوظ' : 'حفظ';
+    };
+    syncs.push(sync); sync();
+    b.addEventListener('click', function () {
+      var list = saved(); var i = list.findIndex(function (x) { return x.url === item.url; });
+      if (i >= 0) list.splice(i, 1); else { item.at = Date.now(); list.unshift(item); fetch(item.url, { credentials: 'same-origin' }).catch(function () {}); }
+      store.set(SAVED, list.slice(0, 200)); syncs.forEach(function (f) { f(); });
+    });
+  });
+  var renderList = function (ul, items, removable) {
+    ul.innerHTML = items.map(function (x, i) {
+      return '<li>' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : '') + '<div class="si"><a href="' + esc(x.url) + '">' + esc(x.title) + '</a><small>' + esc([x.section, x.date].filter(Boolean).join(' · ')) + '</small></div>' +
+        (removable ? '<button type="button" data-i="' + i + '" aria-label="إزالة «' + esc(x.title) + '» من المحفوظات">إزالة</button>' : '') + '</li>';
+    }).join('');
+  };
+  var sl = document.getElementById('saved-list');
+  if (sl) {
+    var draw = function () { var l = saved(); renderList(sl, l, true); document.getElementById('saved-empty').hidden = l.length > 0; };
+    draw();
+    sl.addEventListener('click', function (e) {
+      var i = e.target.getAttribute && e.target.getAttribute('data-i'); if (i == null) return;
+      var l = saved(); l.splice(Number(i), 1); store.set(SAVED, l); draw();
+      var next = sl.querySelector('button') || document.querySelector('#saved-empty a'); if (next) next.focus();
+    });
+  }
+
+  // Offline page: list articles really available on this device
+  var ol = document.getElementById('offline-list');
+  if (ol && 'caches' in window) {
+    caches.keys().then(function (names) { var n = names.filter(function (k) { return k.indexOf('mbn-pages') === 0; })[0]; return n ? caches.open(n).then(function (c) { return c.keys(); }) : []; }).then(function (reqs) {
+      var have = reqs.map(function (r) { return new URL(r.url).pathname; });
+      var items = saved().filter(function (x) { return have.indexOf(x.url) >= 0; });
+      var seen = items.map(function (x) { return x.url; });
+      have.forEach(function (p) { if (p.indexOf('/news/') === 0 && seen.indexOf(p) < 0) { seen.push(p); items.push({ url: p, title: decodeURIComponent(p.replace(/^\/news\/\d+-/, '')).replace(/-/g, ' ') }); } });
+      ['/', '/latest', '/saved'].forEach(function (p) { if (have.indexOf(p) >= 0) items.push({ url: p, title: { '/': 'الصفحة الرئيسية', '/latest': 'آخر الأخبار', '/saved': 'المحفوظات' }[p] }); });
+      if (items.length) { renderList(ol, items, false); document.getElementById('offline-box').hidden = false; }
+    }).catch(function () {});
+  }
+  var rb = document.getElementById('retry-btn'); if (rb) rb.addEventListener('click', function () { location.reload(); });
+
+  // Wide tables scroll inside their own box
+  document.querySelectorAll('.prose table').forEach(function (t) {
+    if (t.parentNode.classList.contains('table-wrap')) return;
+    var w = document.createElement('div'); w.className = 'table-wrap'; w.tabIndex = 0; w.setAttribute('role', 'region'); w.setAttribute('aria-label', 'جدول (اسحب أفقيًا)');
+    t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
+
+  // Bottom bar steps aside while typing or in fullscreen video
+  var body = document.body;
+  var isField = function (el) { return el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|submit|button|hidden)$/.test(el.type))); };
+  if (isField(document.activeElement)) body.classList.add('kb-open');
+  document.addEventListener('focusin', function (e) { if (isField(e.target)) body.classList.add('kb-open'); });
+  document.addEventListener('focusout', function () { setTimeout(function () { if (!isField(document.activeElement)) body.classList.remove('kb-open'); }, 50); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { body.classList.toggle('kb-open', window.visualViewport.height < window.innerHeight * 0.75 || isField(document.activeElement)); });
+  var fs = function () { body.classList.toggle('fs', Boolean(document.fullscreenElement || document.webkitFullscreenElement)); };
+  document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
+
+  // Keep scroll position (and filters, which live in the URL) when coming back from an article
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ignore */ }
+  var key = 'mbn_scroll:' + location.pathname + location.search;
+  var nav0 = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  var back = nav0 ? nav0.type === 'back_forward' : (performance.navigation && performance.navigation.type === 2);
+  var y = Number(sessionStorage.getItem(key) || 0);
+  if (back && y) { window.scrollTo(0, y); window.addEventListener('load', function () { window.scrollTo(0, y); }); }
+  var saveY = function () { try { sessionStorage.setItem(key, String(window.scrollY)); } catch (e) { /* ignore */ } };
+  window.addEventListener('pagehide', saveY);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a[href]')) saveY(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { body.classList.remove('kb-open'); } });
 })();

@@ -12,7 +12,7 @@
   <div class="actions">
     <form method="post" action="/admin/demo/seed"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn" type="submit"><%= st.articles >= st.total ? 'تحديث/إكمال المحتوى التجريبي' : 'إضافة/إكمال المحتوى التجريبي' %></button></form>
     <% if (st.published) { %><form method="post" action="/admin/demo/view"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="on" value="<%= on ? '0' : '1' %>"><button class="btn btn--primary" type="submit"><%= on ? 'إيقاف وضع العرض' : 'فتح الموقع في وضع العرض' %></button></form><% } %>
-    <% if (st.articles || st.images || st.dossiers) { %><form method="post" action="/admin/demo/clean" onsubmit="return confirm('حذف كل المحتوى التجريبي؟ لن تتأثر المقالات الحقيقية.')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn--danger" type="submit">حذف المحتوى التجريبي</button></form><% } %>
+    <% if (st.articles || st.images || st.dossiers) { %><form method="post" action="/admin/demo/clean" data-confirm="حذف كل المحتوى التجريبي؟ لن تتأثر المقالات الحقيقية."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn--danger" type="submit">حذف المحتوى التجريبي</button></form><% } %>
   </div>
   <p class="muted">من سطر الأوامر: <code>npm run seed:demo</code> للإضافة (لا يكرّر المواد)، و<code>npm run demo:remove</code> للحذف.</p>
 </section>

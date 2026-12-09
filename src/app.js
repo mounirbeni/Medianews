@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
@@ -54,6 +55,8 @@ function createApp({ serverless = false } = {}) {
   // Preview deployments must never be indexed
   if (config.isPreview) app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 
+  const ASSET_V = require('crypto').createHash('md5').update(['css/site.css', 'js/site.js', 'js/theme.js', 'img/icons/icon-192.png'].map((f) => fs.readFileSync(path.join(config.root, 'public', f))).join('')).digest('hex').slice(0, 8);
+  app.locals.av = ASSET_V;
   const staticOpts = { maxAge: config.isProd ? '7d' : 0 };
   app.use('/static', express.static(path.join(config.root, 'public'), staticOpts));
   app.use('/fonts/kufi', express.static(path.join(config.root, 'node_modules/@fontsource/noto-kufi-arabic'), { maxAge: '30d' }));
