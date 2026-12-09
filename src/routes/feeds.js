@@ -1,4 +1,5 @@
 'use strict';
+const { pubStrict } = require('../lib/ctx');
 const express = require('express');
 const { q } = require('../db');
 const config = require('../config');
@@ -54,11 +55,11 @@ router.get('/sitemap.xml', async (req, res) => {
   for (const s of await q.all('SELECT slug FROM sections WHERE active = 1')) add(`/section/${encodeURIComponent(s.slug)}`, null, 'hourly', '0.8');
   for (const r of await q.all('SELECT slug FROM regions')) add(`/region/${encodeURIComponent(r.slug)}`, null, 'daily', '0.6');
   for (const t of Object.values(articles.TYPES)) add(`/type/${t.slug}`, null, 'daily', '0.5');
-  for (const a of await q.all("SELECT id, slug, published_at, content_updated_at FROM articles WHERE status = 'published' ORDER BY published_at DESC LIMIT 45000")) {
+  for (const a of await q.all(`SELECT a.id, a.slug, a.published_at, a.content_updated_at FROM articles a WHERE ${pubStrict()} ORDER BY a.published_at DESC LIMIT 45000`)) {
     add(`/news/${a.id}-${encodeURIComponent(a.slug)}`, a.content_updated_at || a.published_at, 'weekly', '0.7');
   }
-  for (const au of await q.all("SELECT slug FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND a.status = 'published')")) add(`/author/${encodeURIComponent(au.slug)}`, null, 'weekly', '0.4');
-  for (const t of await q.all("SELECT DISTINCT t.slug FROM tags t JOIN article_tags at ON at.tag_id = t.id JOIN articles a ON a.id = at.article_id AND a.status = 'published'")) add(`/tag/${encodeURIComponent(t.slug)}`, null, 'weekly', '0.4');
+  for (const au of await q.all(`SELECT slug FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND ${pubStrict()})`)) add(`/author/${encodeURIComponent(au.slug)}`, null, 'weekly', '0.4');
+  for (const t of await q.all(`SELECT DISTINCT t.slug FROM tags t JOIN article_tags at ON at.tag_id = t.id JOIN articles a ON a.id = at.article_id AND ${pubStrict()}`)) add(`/tag/${encodeURIComponent(t.slug)}`, null, 'weekly', '0.4');
   for (const d of await q.all('SELECT slug, updated_at FROM dossiers WHERE published = 1')) add(`/dossier/${encodeURIComponent(d.slug)}`, d.updated_at, 'daily', '0.6');
   for (const p of await q.all('SELECT slug, updated_at FROM pages')) add(`/page/${encodeURIComponent(p.slug)}`, p.updated_at, 'monthly', '0.3');
   res.type('application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=600')
@@ -68,7 +69,7 @@ router.get('/sitemap.xml', async (req, res) => {
 // Google News sitemap: articles published in the last 48 hours
 router.get('/news-sitemap.xml', async (req, res) => {
   const since = new Date(Date.now() - 2 * 864e5).toISOString();
-  const rows = await q.all("SELECT id, slug, title, published_at FROM articles WHERE status = 'published' AND published_at >= ? ORDER BY published_at DESC LIMIT 1000", since);
+  const rows = await q.all(`SELECT a.id, a.slug, a.title, a.published_at FROM articles a WHERE ${pubStrict()} AND a.published_at >= ? ORDER BY a.published_at DESC LIMIT 1000`, since);
   const urls = rows.map((a) => `<url><loc>${x(abs(`/news/${a.id}-${encodeURIComponent(a.slug)}`))}</loc><news:news><news:publication><news:name>${x(config.siteName)}</news:name><news:language>ar</news:language></news:publication><news:publication_date>${new Date(a.published_at).toISOString()}</news:publication_date><news:title>${x(a.title)}</news:title></news:news></url>`);
   res.type('application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=300')
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n${urls.join('\n')}\n</urlset>`);

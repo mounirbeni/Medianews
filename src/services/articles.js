@@ -1,4 +1,5 @@
 'use strict';
+const { pub, showDemo } = require('../lib/ctx');
 const { q } = require('../db');
 const { slugify, clean, toIds, toInt, nowIso, HttpError, isSafeUrl, stripHtml } = require('../lib/util');
 const { sanitizeRich, toEmbedUrl } = require('../lib/sanitize');
@@ -69,6 +70,7 @@ async function list(f = {}, { limit = 20, offset = 0, order } = {}) {
     where.push("fts.doc @@ to_tsquery('simple', ?)"); params.push(f.match);
   }
   if (f.status !== 'any') { where.push('a.status = ?'); params.push(f.status || 'published'); }
+  if (!showDemo()) where.push('a.is_demo = 0');
   if (f.sectionId) {
     const ids = await sectionTreeIds(f.sectionId);
     where.push(`(a.section_id IN (${q.in(ids)}) OR a.id IN (SELECT article_id FROM article_sections WHERE section_id IN (${q.in(ids)})))`);
@@ -105,7 +107,7 @@ async function countView(id) {
 async function mostRead(n = 5, days = 2) {
   const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
   return (await q.all(`${CARD_SELECT} JOIN (SELECT article_id, SUM(views) AS v FROM article_views_daily WHERE day >= ? GROUP BY article_id) mv ON mv.article_id = a.id
-    WHERE a.status = 'published' ORDER BY mv.v DESC, a.published_at DESC LIMIT ?`, since, n)).map(card);
+    WHERE ${pub()} ORDER BY mv.v DESC, a.published_at DESC LIMIT ?`, since, n)).map(card);
 }
 const readingMinutes = (html) => Math.max(1, Math.round(stripHtml(html || '').split(/\s+/).filter(Boolean).length / 200));
 
@@ -147,7 +149,7 @@ async function getFull(id) {
 
 async function related(a, n = 4) {
   const tagIds = a.tags.map((t) => t.id);
-  const rows = await q.all(`${CARD_SELECT} WHERE a.status = 'published' AND a.id != ?
+  const rows = await q.all(`${CARD_SELECT} WHERE ${pub()} AND a.id != ?
     ORDER BY (SELECT COUNT(*) FROM article_tags at WHERE at.article_id = a.id AND at.tag_id IN (${q.in(tagIds)})) DESC,
       (a.section_id = ?) DESC, a.published_at DESC LIMIT ?`, a.id, ...tagIds, a.section_id, n);
   return rows.map(card);

@@ -52,7 +52,7 @@
   <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
 </div>
 <% } %>
-<% if (typeof hasDemo !== 'undefined' && hasDemo) { %><div class="demo-bar" role="note">نسخة اختبار: يحتوي الموقع على بيانات تجريبية مميّزة بـ «[تجريبي]» — تُزال قبل الإطلاق.</div><% } %>
+<% if (typeof demoView !== 'undefined' && demoView) { %><div class="demo-bar" role="status">وضع العرض التجريبي — تظهر هنا مواد «محتوى تجريبي» لك وحدك، ولا يراها الزوار. <a href="/admin/demo">إدارة العرض</a></div><% } %>
 <% if (breaking && breaking.length) { %>
 <div class="breaking" role="region" aria-label="أخبار عاجلة">
   <div class="wrap breaking__in"><strong class="breaking__label">عاجل</strong>

@@ -14,6 +14,7 @@ const articles = require('./services/articles');
 const { EMBED_HOSTS } = require('./lib/sanitize');
 const scheduler = require('./services/scheduler');
 const cache = require('./lib/cache');
+const ctx = require('./lib/ctx');
 const cdn = require('./lib/cdn');
 const push = require('./services/push');
 
@@ -98,6 +99,17 @@ function createApp({ serverless = false } = {}) {
   app.use(auth.loadUser);
   app.use(auth.csrfToken);
   app.use(auth.verifyCsrf);
+
+  // Demo content: hidden from readers; staff see it in the newsroom and, when they switch it on, in the demo view.
+  // Feeds and sitemaps never include it.
+  app.use((req, res, next) => {
+    const inAdmin = req.path.startsWith('/admin');
+    const feed = /(\.xml|robots\.txt|\.webmanifest)$/.test(req.path);
+    const demoView = Boolean(req.user) && !inAdmin && !feed && req.cookies?.mbn_demo === '1';
+    res.locals.demoView = demoView;
+    if (demoView) res.set('Cache-Control', 'private, no-store');
+    ctx.run({ showDemo: Boolean(req.user) && (inAdmin || demoView) }, next);
+  });
 
   // Any staff write may change menus, settings or breaking news: drop the in-process cache
   app.use((req, res, next) => {

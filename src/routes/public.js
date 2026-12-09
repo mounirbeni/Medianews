@@ -1,4 +1,5 @@
 'use strict';
+const { pub, showDemo } = require('./../lib/ctx');
 const express = require('express');
 const { q } = require('../db');
 const articles = require('../services/articles');
@@ -48,8 +49,8 @@ router.get('/', async (req, res) => {
   if (latest) latest.items = latest.items.filter((a) => !lead || a.id !== lead.id).slice(0, 8);
   const regionsBlock = take('regions')[0] || null;
   if (regionsBlock) {
-    const withNews = await q.all(`SELECT DISTINCT r.id FROM regions r WHERE EXISTS (SELECT 1 FROM article_regions ar JOIN articles a ON a.id = ar.article_id AND a.status = 'published' WHERE ar.region_id = r.id)
-      OR EXISTS (SELECT 1 FROM article_cities ac JOIN cities c ON c.id = ac.city_id JOIN articles a ON a.id = ac.article_id AND a.status = 'published' WHERE c.region_id = r.id)`);
+    const withNews = await q.all(`SELECT DISTINCT r.id FROM regions r WHERE EXISTS (SELECT 1 FROM article_regions ar JOIN articles a ON a.id = ar.article_id AND ${pub()} WHERE ar.region_id = r.id)
+      OR EXISTS (SELECT 1 FROM article_cities ac JOIN cities c ON c.id = ac.city_id JOIN articles a ON a.id = ac.article_id AND ${pub()} WHERE c.region_id = r.id)`);
     const ids = new Set(withNews.map((r) => r.id));
     regionsBlock.regions = (regionsBlock.regions || []).filter((r) => ids.has(r.id));
   }
@@ -160,7 +161,7 @@ router.get('/news/:idslug', async (req, res, next) => {
   const m = /^(\d+)(?:-(.*))?$/.exec(req.params.idslug);
   if (!m) return next();
   const a = await articles.getFull(Number(m[1]));
-  if (!a || a.status !== 'published') return next(notFound('المادة غير موجودة أو لم تعد متاحة.'));
+  if (!a || a.status !== 'published' || (a.is_demo && !showDemo())) return next(notFound('المادة غير موجودة أو لم تعد متاحة.'));
   if ((m[2] || '') !== a.slug) return res.redirect(301, a.url);
   await renderArticle(req, res, a);
 });
@@ -229,11 +230,11 @@ router.get('/archive{/:y}{/:m}{/:d}', async (req, res, next) => {
   const y = toInt(req.params.y); const m = toInt(req.params.m); const d = toInt(req.params.d);
   if ((m && (m < 1 || m > 12)) || (d && (d < 1 || d > 31))) return next(notFound());
   res.locals.meta = { title: 'الأرشيف', description: 'أرشيف أخبار MBNNEWS حسب السنة والشهر واليوم.', canonical: req.path };
-  const pub = (await q.all("SELECT published_at FROM articles WHERE status = 'published' ORDER BY published_at DESC")).map((r) => time.localParts(r.published_at));
-  const years = [...new Set(pub.map((p) => +p.year))];
+  const dates = (await q.all(`SELECT a.published_at FROM articles a WHERE ${pub()} ORDER BY a.published_at DESC`)).map((r) => time.localParts(r.published_at));
+  const years = [...new Set(dates.map((p) => +p.year))];
   if (!y) return res.render('archive', { years, y, m, d, months: [], days: [], items: null, pg: null });
-  const months = [...new Set(pub.filter((p) => +p.year === y).map((p) => +p.month))].sort((a, b) => a - b);
-  const days = m ? [...new Set(pub.filter((p) => +p.year === y && +p.month === m).map((p) => +p.day))].sort((a, b) => a - b) : [];
+  const months = [...new Set(dates.filter((p) => +p.year === y).map((p) => +p.month))].sort((a, b) => a - b);
+  const days = m ? [...new Set(dates.filter((p) => +p.year === y && +p.month === m).map((p) => +p.day))].sort((a, b) => a - b) : [];
   const [from, to] = time.localRange(y, m, d);
   const { items, pg } = await pageList(req, { from, to }, { perPage: 30 });
   res.render('archive', { years, y, m, d, months, days, items, pg });
@@ -242,17 +243,17 @@ router.get('/archive{/:y}{/:m}{/:d}', async (req, res, next) => {
 // ---------- Dossiers ----------
 router.get('/dossiers', async (req, res) => {
   const dossiers = await q.all(`SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt FROM dossiers d
-    LEFT JOIN media m ON m.id = d.image_id WHERE d.published = 1 ORDER BY d.status = 'open' DESC, d.position, d.updated_at DESC`);
+    LEFT JOIN media m ON m.id = d.image_id WHERE d.published = 1${showDemo() ? '' : ' AND d.is_demo = 0'} ORDER BY d.status = 'open' DESC, d.position, d.updated_at DESC`);
   res.locals.meta = { title: 'الملفات المفتوحة', description: 'متابعة القضايا الكبرى بتسلسلها الزمني ووثائقها.', canonical: '/dossiers' };
   res.render('dossiers', { dossiers });
 });
 router.get('/dossier/:slug', async (req, res, next) => {
-  const d = await q.get('SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt, m.width, m.height FROM dossiers d LEFT JOIN media m ON m.id = d.image_id WHERE d.slug = ? AND d.published = 1', req.params.slug);
+  const d = await q.get('SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt, m.width, m.height FROM dossiers d LEFT JOIN media m ON m.id = d.image_id WHERE d.slug = ? AND d.published = 1' + (showDemo() ? '' : ' AND d.is_demo = 0'), req.params.slug);
   if (!d) return next(notFound('الملف غير موجود.'));
   const events = await q.all(`SELECT e.*, a.title AS article_title, a.slug AS article_slug, a.status AS article_status, md.filename AS doc_file, md.title AS doc_title
     FROM dossier_events e LEFT JOIN articles a ON a.id = e.article_id LEFT JOIN media md ON md.id = e.document_id
     WHERE e.dossier_id = ? ORDER BY e.event_date DESC, e.id DESC`, d.id);
-  const items = (await q.all(`${articles.CARD_SELECT} JOIN dossier_articles da ON da.article_id = a.id WHERE da.dossier_id = ? AND a.status = 'published' ORDER BY a.published_at DESC LIMIT 50`, d.id)).map(articles.card);
+  const items = (await q.all(`${articles.CARD_SELECT} JOIN dossier_articles da ON da.article_id = a.id WHERE da.dossier_id = ? AND ${pub()} ORDER BY a.published_at DESC LIMIT 50`, d.id)).map(articles.card);
   const lastUpdate = [d.updated_at, ...items.map((i) => i.published_at)].sort().pop();
   res.locals.meta = { title: d.title, description: truncate(stripHtml(d.summary), 200), canonical: `/dossier/${d.slug}`, image: d.img_file ? `${config.siteUrl}${thumbUrl({ filename: d.img_file, variants: d.img_variants }, 1200)}` : null };
   res.render('dossier', { d, events, items, lastUpdate });
@@ -291,7 +292,7 @@ router.get('/page/:slug', async (req, res, next) => {
   // Editorial team: only bylines with published work; internal role names are never shown
   const roleLabels = new Set(Object.values(ROLES).map((r) => r.label));
   const authors = p.slug === 'editorial-team'
-    ? (await q.all("SELECT au.* FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND a.status = 'published') ORDER BY au.name"))
+    ? (await q.all(`SELECT au.* FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND ${pub()}) ORDER BY au.name`))
       .map((au) => ({ ...au, title: roleLabels.has(au.title) ? null : au.title }))
     : null;
   res.render('page', { p, authors });

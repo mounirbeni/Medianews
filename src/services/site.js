@@ -1,4 +1,5 @@
 'use strict';
+const { pub, showDemo } = require('../lib/ctx');
 const { q } = require('../db');
 const articles = require('./articles');
 const { nowIso } = require('../lib/util');
@@ -42,12 +43,12 @@ async function loadBreaking() {
 
 const menu = (name) => memo(`menu:${name}`, 60, () => q.all('SELECT * FROM menu_items WHERE menu = ? ORDER BY position, id', name));
 const footerPages = () => memo('footerPages', 60, () => q.all('SELECT slug, title FROM pages WHERE in_footer = 1 ORDER BY position, id'));
-const hasContent = () => memo('hasContent', 30, () => q.get("SELECT 1 FROM articles WHERE status = 'published' LIMIT 1").then(Boolean));
+const hasContent = () => memo('hasContent', 30, () => q.get(`SELECT 1 FROM articles a WHERE ${pub()} LIMIT 1`).then(Boolean));
 const hasDemo = () => memo('hasDemo', 60, () => q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean));
 
 async function blockItems(block, used) {
   const manual = (await q.all(`${articles.CARD_SELECT} JOIN home_block_items hi ON hi.article_id = a.id
-    WHERE hi.block_id = ? AND a.status = 'published' ORDER BY hi.position LIMIT ?`, block.id, block.item_limit)).map(articles.card);
+    WHERE hi.block_id = ? AND ${pub()} ORDER BY hi.position LIMIT ?`, block.id, block.item_limit)).map(articles.card);
   block.manual = manual.length;
   if (manual.length >= block.item_limit || block.kind === 'hero' && manual.length) return manual;
   const f = { exclude: [...used, ...manual.map((m) => m.id)] };
@@ -67,13 +68,13 @@ async function homepage(leadMode = 'auto') {
   for (const b of blocks) {
     if (b.kind === 'regions') {
       b.regions = await q.all('SELECT * FROM regions ORDER BY position, id');
-      b.items = (await q.all(`${articles.CARD_SELECT} WHERE a.status = 'published' AND (a.id IN (SELECT article_id FROM article_regions) OR a.id IN (SELECT article_id FROM article_cities))
+      b.items = (await q.all(`${articles.CARD_SELECT} WHERE ${pub()} AND (a.id IN (SELECT article_id FROM article_regions) OR a.id IN (SELECT article_id FROM article_cities))
         ORDER BY a.published_at DESC LIMIT ?`, b.item_limit)).map(articles.card);
       continue;
     }
     if (b.kind === 'dossiers') {
       b.dossiers = await q.all(`SELECT d.*, m.filename AS img_file, m.variants AS img_variants, m.alt AS img_alt FROM dossiers d LEFT JOIN media m ON m.id = d.image_id
-        WHERE d.published = 1 AND d.on_home = 1 ORDER BY d.status = 'open' DESC, d.position, d.updated_at DESC LIMIT ?`, b.item_limit);
+        WHERE d.published = 1 AND d.on_home = 1${showDemo() ? '' : ' AND d.is_demo = 0'} ORDER BY d.status = 'open' DESC, d.position, d.updated_at DESC LIMIT ?`, b.item_limit);
       continue;
     }
     b.items = await blockItems(b, b.kind === 'latest' ? [] : used);
