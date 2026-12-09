@@ -1,11 +1,19 @@
 'use strict';
 // Web Push notifications for breaking news (VAPID keys come from the environment)
-const webpush = require('web-push');
 const { q } = require('../db');
 const config = require('../config');
 
 const enabled = () => Boolean(config.vapid.publicKey && config.vapid.privateKey);
-if (enabled()) webpush.setVapidDetails(config.vapid.subject, config.vapid.publicKey, config.vapid.privateKey);
+// web-push is an ES module: load it lazily, only when a notification is actually sent
+let wp;
+async function client() {
+  if (!wp) {
+    const m = await import('web-push');
+    wp = m.default || m;
+    wp.setVapidDetails(config.vapid.subject, config.vapid.publicKey, config.vapid.privateKey);
+  }
+  return wp;
+}
 
 function validSub(s) {
   return s && typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint) && s.endpoint.length <= 1000
@@ -23,6 +31,8 @@ const unsubscribe = (endpoint) => q.run('DELETE FROM push_subscriptions WHERE en
 async function broadcast(payload) {
   if (!enabled()) return { sent: 0, failed: 0, disabled: true };
   const subs = await q.all('SELECT id, endpoint, p256dh, auth FROM push_subscriptions');
+  if (!subs.length) return { sent: 0, failed: 0 };
+  const webpush = await client();
   const body = JSON.stringify(payload);
   let sent = 0; let failed = 0;
   for (let i = 0; i < subs.length; i += 50) {
