@@ -1,9 +1,9 @@
 /* MBNNEWS service worker: offline reading of visited pages + fast static assets */
 'use strict';
-var VERSION = 'v1';
+var VERSION = 'v2';
 var PAGES = 'mbn-pages-' + VERSION;
 var ASSETS = 'mbn-assets-' + VERSION;
-var PRECACHE = ['/offline', '/static/css/site.css', '/static/js/site.js', '/static/img/favicon.svg', '/static/img/icons/icon-192.png',
+var PRECACHE = ['/offline', '/static/css/site.css', '/static/js/site.js', '/static/js/theme.js', '/static/img/favicon.svg', '/static/img/icons/icon-192.png',
   '/fonts/kufi/arabic-400.css', '/fonts/kufi/arabic-700.css', '/fonts/naskh/arabic-400.css', '/fonts/naskh/arabic-700.css'];
 
 self.addEventListener('install', function (e) {
@@ -59,4 +59,23 @@ self.addEventListener('fetch', function (e) {
       return hit || net;
     }));
   }
+});
+
+// Breaking news notifications
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'MBNNEWS', {
+    body: d.body || '', tag: d.tag || 'mbn', renotify: true, lang: 'ar', dir: 'rtl',
+    icon: '/static/img/icons/icon-192.png', badge: '/static/img/icons/icon-192.png', data: { url: d.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var target = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) if (list[i].url === target && 'focus' in list[i]) return list[i].focus();
+    return self.clients.openWindow(target);
+  }));
 });

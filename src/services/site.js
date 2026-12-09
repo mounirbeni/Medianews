@@ -2,6 +2,7 @@
 const { q } = require('../db');
 const articles = require('./articles');
 const { nowIso } = require('../lib/util');
+const { memo } = require('../lib/cache');
 
 const DEFAULT_SETTINGS = {
   site_tagline: 'جريدة إلكترونية مغربية مستقلة',
@@ -15,7 +16,8 @@ const DEFAULT_SETTINGS = {
   cookie_banner: '1',
 };
 
-async function settings() {
+const settings = () => memo('settings', 60, loadSettings);
+async function loadSettings() {
   const s = { ...DEFAULT_SETTINGS };
   for (const r of await q.all('SELECT key, value FROM settings')) s[r.key] = r.value;
   return s;
@@ -23,20 +25,22 @@ async function settings() {
 const setSetting = (k, v) => q.run('INSERT INTO settings(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, v);
 
 async function sectionsTree({ menuOnly = false } = {}) {
-  const all = await q.all('SELECT * FROM sections WHERE active = 1 ORDER BY position, id');
+  const all = (await memo('sections', 60, () => q.all('SELECT * FROM sections WHERE active = 1 ORDER BY position, id'))).map((x) => ({ ...x }));
   const top = all.filter((s) => !s.parent_id && (!menuOnly || s.in_menu));
   for (const t of top) t.children = all.filter((s) => s.parent_id === t.id);
   return top;
 }
 
-async function activeBreaking() {
+const activeBreaking = () => memo('breaking', 15, loadBreaking);
+async function loadBreaking() {
   const now = nowIso();
   return await q.all(`SELECT * FROM breaking_news WHERE active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?)
     ORDER BY created_at DESC LIMIT 5`, now, now);
 }
 
-const menu = (name) => q.all('SELECT * FROM menu_items WHERE menu = ? ORDER BY position, id', name);
-const footerPages = () => q.all('SELECT slug, title FROM pages WHERE in_footer = 1 ORDER BY position, id');
+const menu = (name) => memo(`menu:${name}`, 60, () => q.all('SELECT * FROM menu_items WHERE menu = ? ORDER BY position, id', name));
+const footerPages = () => memo('footerPages', 60, () => q.all('SELECT slug, title FROM pages WHERE in_footer = 1 ORDER BY position, id'));
+const hasDemo = () => memo('hasDemo', 60, () => q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean));
 
 async function blockItems(block, used) {
   const manual = (await q.all(`${articles.CARD_SELECT} JOIN home_block_items hi ON hi.article_id = a.id
@@ -74,4 +78,4 @@ async function homepage() {
   return blocks;
 }
 
-module.exports = { settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };
+module.exports = { hasDemo, settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };

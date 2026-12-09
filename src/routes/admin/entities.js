@@ -120,7 +120,12 @@ const ENTITIES = {
       { name: 'starts_at', label: 'وقت البدء (توقيت المغرب، اتركه فارغًا للبدء فورًا)', type: 'datetime' },
       { name: 'ends_at', label: 'وقت الانتهاء (اختياري)', type: 'datetime' },
       { name: 'active', label: 'مفعّل (ألغِ التفعيل لإيقافه يدويًا)', type: 'checkbox', default: 1 },
+      { name: 'send_push', label: 'إرسال تنبيه فوري إلى هواتف المشتركين عند الحفظ', type: 'checkbox', virtual: true },
     ],
+    afterSave: async (id, d, existing, body) => {
+      if (!body?.send_push || !d.active || (d.starts_at && d.starts_at > new Date().toISOString())) return;
+      await require('../../services/push').broadcast({ title: 'عاجل | MBNNEWS', body: d.text, url: d.url || '/', tag: `breaking-${id}` });
+    },
     validate: (d) => {
       const e = [];
       if (!isSafeUrl(d.url)) e.push('الرابط غير صالح.');

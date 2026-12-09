@@ -13,6 +13,8 @@ const site = require('./services/site');
 const articles = require('./services/articles');
 const { EMBED_HOSTS } = require('./lib/sanitize');
 const scheduler = require('./services/scheduler');
+const cache = require('./lib/cache');
+const push = require('./services/push');
 
 function imgTag(m, { sizes = '(max-width: 768px) 100vw, 640px', eager = false, cls = '', alt } = {}) {
   if (!m) return '';
@@ -90,6 +92,20 @@ function createApp({ serverless = false } = {}) {
   app.use(auth.csrfToken);
   app.use(auth.verifyCsrf);
 
+  // Any staff write may change menus, settings or breaking news: drop the in-process cache
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.path.startsWith('/admin')) res.on('finish', cache.clear);
+    next();
+  });
+
+  // Anonymous public pages are identical for every visitor: let the CDN cache them briefly
+  app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && !req.user && !req.query.ok && !/^\/(admin|newsletter|cron|offline)(\/|$)/.test(req.path)) {
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+    }
+    next();
+  });
+
   // Shared view locals
   app.use(async (req, res, next) => {
     const L = res.locals;
@@ -114,12 +130,13 @@ function createApp({ serverless = false } = {}) {
       const s = p.toString();
       return s ? `?${s}` : '?';
     };
+    L.pushKey = push.enabled() ? config.vapid.publicKey : '';
     L.flash = null;
     if (req.query.ok) L.flash = { type: 'ok', text: String(req.query.ok).slice(0, 200) };
     if (!req.path.startsWith('/admin') || /^\/admin\/articles\/\d+\/preview$/.test(req.path)) {
       [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasDemo] = await Promise.all([
         site.settings(), site.sectionsTree({ menuOnly: true }), site.menu('header'), site.menu('footer'),
-        site.footerPages(), site.activeBreaking(), q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean),
+        site.footerPages(), site.activeBreaking(), site.hasDemo(),
       ]);
       L.today = time.longDate(new Date());
     }
@@ -150,8 +167,10 @@ function createApp({ serverless = false } = {}) {
     let message = err.message;
     if (err.code === 'LIMIT_FILE_SIZE') { status = 413; message = `حجم الملف يتجاوز الحد المسموح (${config.maxUploadMb} ميغابايت).`; }
     if (status >= 500) { console.error(err); message = 'حدث خطأ في الخادم. نعمل على إصلاحه، حاول لاحقًا.'; }
-    if (req.accepts(['html', 'json']) === 'json' || req.xhr) return res.status(status).json({ error: message });
+    if (req.accepts(['html', 'json']) === 'json' || req.xhr) return res.status(status).set('Cache-Control', 'private, no-store').json({ error: message });
     res.status(status);
+    if (status !== 404) res.set('Cache-Control', 'private, no-store');
+    if (res.locals.pushKey === undefined) res.locals.pushKey = '';
     const view = req.path.startsWith('/admin') && req.user ? 'admin/error' : 'error';
     try {
       if (!res.locals.settings && view === 'error') {

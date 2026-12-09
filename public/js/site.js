@@ -57,6 +57,90 @@
     });
   });
 
+
+  // Light / dark theme toggle (choice remembered on this device)
+  var root = document.documentElement;
+  var isDark = function () {
+    var t = root.getAttribute('data-theme');
+    return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  document.querySelectorAll('.js-theme').forEach(function (b) {
+    var sync = function () { b.setAttribute('aria-pressed', isDark() ? 'true' : 'false'); };
+    sync();
+    b.addEventListener('click', function () {
+      var next = isDark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('mbn_theme', next); } catch (e) { /* ignore */ }
+      sync();
+    });
+  });
+
+  // Header shadow once the page scrolls + reading progress on articles
+  var head = document.querySelector('.masthead');
+  var bar = document.querySelector('.read-progress span');
+  var art = document.querySelector('.article__main') || document.querySelector('.article');
+  var ticking = false;
+  var onScroll = function () {
+    ticking = false;
+    if (head) head.classList.toggle('is-stuck', window.scrollY > 8);
+    if (bar && art) {
+      var r = art.getBoundingClientRect();
+      var total = r.height - window.innerHeight;
+      var p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 1;
+      bar.style.transform = 'scaleX(' + p + ')';
+    }
+  };
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  // Readership counter: one beacon per article per browser session
+  var viewed = document.querySelector('[data-view]');
+  if (viewed) {
+    var vid = viewed.getAttribute('data-view');
+    var seen = false;
+    try { seen = sessionStorage.getItem('mbn_v_' + vid) === '1'; sessionStorage.setItem('mbn_v_' + vid, '1'); } catch (e) { /* ignore */ }
+    if (!seen) setTimeout(function () {
+      if (navigator.sendBeacon) navigator.sendBeacon('/v/' + vid);
+      else fetch('/v/' + vid, { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(function () {});
+    }, 3000);
+  }
+
+  // Web Push: breaking news alerts
+  var pushBtn = document.querySelector('.js-push');
+  if (pushBtn && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
+    var b64 = function (s) {
+      var pad = '='.repeat((4 - s.length % 4) % 4);
+      var raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      var out = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    };
+    var post = function (url, body) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.body.getAttribute('data-csrf') || '' }, body: JSON.stringify(body) });
+    };
+    var setOn = function (on) {
+      pushBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      pushBtn.setAttribute('aria-label', on ? 'إيقاف تنبيهات الأخبار العاجلة' : 'تفعيل تنبيهات الأخبار العاجلة');
+      pushBtn.title = on ? 'التنبيهات مفعّلة — انقر للإيقاف' : 'تفعيل تنبيهات الأخبار العاجلة';
+    };
+    navigator.serviceWorker.ready.then(function (reg) {
+      pushBtn.hidden = Notification.permission === 'denied';
+      reg.pushManager.getSubscription().then(function (sub) { setOn(Boolean(sub)); });
+      pushBtn.addEventListener('click', function () {
+        pushBtn.disabled = true;
+        reg.pushManager.getSubscription().then(function (sub) {
+          if (sub) return sub.unsubscribe().then(function () { return post('/push/unsubscribe', { endpoint: sub.endpoint }); }).then(function () { setOn(false); });
+          return Notification.requestPermission().then(function (perm) {
+            if (perm !== 'granted') { pushBtn.hidden = perm === 'denied'; return; }
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(pushBtn.getAttribute('data-key')) })
+              .then(function (s) { return post('/push/subscribe', s.toJSON()); })
+              .then(function (r) { setOn(r.ok); });
+          });
+        }).catch(function () { setOn(false); }).finally(function () { pushBtn.disabled = false; });
+      });
+    });
+  }
+
   // Progressive Web App: offline support + install prompt
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });

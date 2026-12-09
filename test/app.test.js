@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
-const { app, ready, request, q, createUser, login, visitorToken, tmp } = require('./helpers');
+const { app, ready, request, agent, q, createUser, login, visitorToken, tmp } = require('./helpers');
 const articles = require('../src/services/articles');
 const { outbox } = require('../src/lib/mailer');
 const time = require('../src/lib/time');
@@ -25,7 +25,7 @@ test('editorial workflow: draft → review → changes → approve → schedule 
   const j = await login('journalist');
   const ed = await login('editor');
   const chief = await login('chief');
-  const visitor = request.agent(app);
+  const visitor = agent();
 
   // 1. Journalist creates a draft
   let r = await j.post('/admin/articles').type('form').send({
@@ -174,7 +174,7 @@ test('role permissions are enforced on the server', async () => {
   const ed = await login('editor');
   const chief = await login('chief');
   const admin = await login('admin');
-  const anon = request.agent(app);
+  const anon = agent();
 
   assert.equal((await anon.get('/admin/articles')).status, 302);
   assert.equal((await j.get('/admin/m/users')).status, 403);
@@ -213,15 +213,18 @@ test('role permissions are enforced on the server', async () => {
 
   // Wrong password
   const page = await anon.get('/admin/login');
-  r = await anon.post('/admin/login').type('form').send({ _csrf: /name="_csrf" value="([a-f0-9]+)"/.exec(page.text)[1], email: 'admin@test.local', password: 'wrong' });
+  assert.equal(page.status, 200);
+  r = await anon.post('/admin/login').type('form').send({ email: 'admin@test.local', password: 'wrong' });
   assert.equal(r.status, 401);
 });
 
 test('contact, tip, correction forms store requests and show confirmation', async () => {
-  const v = request.agent(app);
+  const v = agent();
   let token = await visitorToken(v, '/contact');
-  let r = await v.post('/contact').type('form').send({ name: 'سلمى', email: 'salma@example.com', message: 'رسالة بدون رمز حماية' });
-  assert.equal(r.status, 403, 'csrf enforced');
+  let r = await request(app).post('/contact').type('form').send({ name: 'سلمى', email: 'salma@example.com', message: 'رسالة بدون أصل' });
+  assert.equal(r.status, 403, 'csrf enforced: missing Origin');
+  r = await request(app).post('/contact').set('Origin', 'https://evil.example').type('form').send({ name: 'سلمى', email: 'salma@example.com', message: 'رسالة من موقع آخر' });
+  assert.equal(r.status, 403, 'csrf enforced: foreign Origin');
   r = await v.post('/contact').type('form').send({ _csrf: token, name: '', email: 'bad', message: 'قصير' });
   assert.equal(r.status, 422);
   assert.match(r.text, /الاسم مطلوب/);
@@ -258,7 +261,7 @@ test('contact, tip, correction forms store requests and show confirmation', asyn
 });
 
 test('newsletter: subscribe, confirm by email, unsubscribe', async () => {
-  const v = request.agent(app);
+  const v = agent();
   const token = await visitorToken(v, '/');
   let r = await v.post('/newsletter').type('form').send({ _csrf: token, email: 'not-an-email' });
   assert.equal(r.status, 422);
@@ -304,7 +307,7 @@ test('media uploads: images resized, unsafe types rejected', async () => {
 });
 
 test('public pages, empty states, 404 and breaking news', async () => {
-  const v = request.agent(app);
+  const v = agent();
   for (const p of ['/', '/latest', '/regions', '/dossiers', '/archive', '/search', '/page/about', '/type/fact-check', '/media', '/robots.txt']) {
     assert.equal((await v.get(p)).status, 200, p);
   }
@@ -326,4 +329,38 @@ test('public pages, empty states, 404 and breaking news', async () => {
   await chief.post(`/admin/m/breaking/${bid}/toggle`).type('form').send({ _csrf: chief.csrf });
   r = await v.get('/');
   assert.doesNotMatch(r.text, /زلزال خفيف/, 'manual stop');
+});
+
+test('upgrade: cache headers, news sitemap, view counter, most read, push validation', async () => {
+  const v = agent();
+  let r = await v.get('/');
+  assert.match(r.headers['cache-control'], /s-maxage=60/, 'anonymous pages are CDN-cacheable');
+  assert.equal(r.headers['set-cookie'], undefined, 'no visitor cookies on public pages');
+  assert.match(r.text, /SearchAction/);
+  const chief = await login('chief');
+  r = await chief.get('/');
+  assert.doesNotMatch(r.headers['cache-control'] || '', /public/, 'staff pages are not shared');
+
+  const aid = await articles.save({ id: await q.val("SELECT id FROM users WHERE email = 'chief@test.local'"), role: 'chief' }, null,
+    { title: 'مادة لاختبار عداد القراءات والأكثر قراءة', section_id: sectionId, body: '<p>نص قصير للاختبار.</p>' });
+  await articles.transition({ id: await q.val("SELECT id FROM users WHERE email = 'chief@test.local'"), role: 'chief' }, aid, 'publish');
+  const a = await articles.getFull(aid);
+  r = await v.get(a.url);
+  assert.equal(r.status, 200);
+  assert.match(r.text, /data-view="\d+"/);
+  assert.match(r.text, /دقيقة قراءة/);
+  assert.match(r.text, /BreadcrumbList/);
+  assert.equal((await request(app).post(`/v/${aid}`)).status, 403, 'beacon needs same origin');
+  assert.equal((await v.post(`/v/${aid}`)).status, 204);
+  await v.post(`/v/${aid}`);
+  assert.equal(await q.val('SELECT views FROM articles WHERE id = ?', aid), 2);
+  assert.ok((await articles.mostRead(5)).some((x) => x.id === aid));
+
+  r = await v.get('/news-sitemap.xml');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<news:title>مادة لاختبار عداد القراءات/);
+  assert.match((await v.get('/robots.txt')).text, /news-sitemap\.xml/);
+
+  r = await v.post('/push/subscribe').send({ endpoint: 'http://insecure' });
+  assert.ok([400, 503].includes(r.status));
 });

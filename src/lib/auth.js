@@ -32,7 +32,6 @@ function validatePassword(pw) {
 }
 
 const COOKIE = 'mbn_sid';
-const CSRF_COOKIE = 'mbn_csrf';
 
 async function createSession(res, userId) {
   const token = randomToken(32);
@@ -66,22 +65,28 @@ async function loadUser(req, res, next) {
   next();
 }
 
-// CSRF: staff use the session token; visitors use a double-submit cookie token
+// CSRF: staff use their per-session token; anonymous visitors are protected by a
+// same-origin check (Origin/Referer), so public pages carry no per-visitor state and stay cacheable.
 function csrfToken(req, res, next) {
-  let t = req.sessionCsrf;
-  if (!t) {
-    t = req.cookies?.[CSRF_COOKIE];
-    if (!t || !/^[a-f0-9]{32}$/.test(t)) {
-      t = randomToken(16);
-      res.cookie(CSRF_COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: config.isProd, path: '/' });
-    }
-  }
+  const t = req.sessionCsrf || '';
   req.csrfToken = t;
   res.locals.csrfToken = t;
   next();
 }
 
+function sameOrigin(req) {
+  const src = req.get('origin') || req.get('referer');
+  if (!src || src === 'null') return false;
+  let host;
+  try { host = new URL(src).host; } catch { return false; }
+  const allowed = new Set([req.get('host'), req.get('x-forwarded-host')].filter(Boolean));
+  try { allowed.add(new URL(config.siteUrl).host); } catch { /* ignore */ }
+  return allowed.has(host);
+}
+
 function checkCsrf(req) {
+  // Staff actions in the newsroom need the session token; elsewhere a same-origin request is enough
+  if (!req.user || !req.originalUrl.startsWith('/admin')) return sameOrigin(req);
   const sent = req.body?._csrf || req.get('x-csrf-token') || req.query?._csrf;
   const a = Buffer.from(String(sent || '')); const b = Buffer.from(String(req.csrfToken || ''));
   return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);

@@ -7,6 +7,10 @@ const time = require('../lib/time');
 const { toInt, paginate, HttpError, stripHtml, truncate } = require('../lib/util');
 const { thumbUrl } = require('../lib/media');
 const config = require('../config');
+const push = require('../services/push');
+const { memo } = require('../lib/cache');
+
+const mostRead = () => memo('mostRead', 300, () => articles.mostRead(5, 2));
 
 const router = express.Router();
 const PER_PAGE = 15;
@@ -26,8 +30,17 @@ async function pageList(req, filters, opts = {}) {
 // ---------- Home ----------
 router.get('/', async (req, res) => {
   const s = res.locals.settings;
-  res.locals.meta = { title: `${config.siteName} — ${s.site_tagline}`, description: s.site_description, canonical: '/', type: 'website' };
-  res.render('home', { blocks: await site.homepage(), regions: await q.all('SELECT * FROM regions ORDER BY position, id') });
+  const jsonld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', '@id': `${config.siteUrl}/#website`, url: `${config.siteUrl}/`, name: config.siteName, inLanguage: 'ar-MA',
+        potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${config.siteUrl}/search?q={search_term_string}` }, 'query-input': 'required name=search_term_string' } },
+      { '@type': 'NewsMediaOrganization', '@id': `${config.siteUrl}/#org`, name: config.siteName, url: `${config.siteUrl}/`, logo: { '@type': 'ImageObject', url: `${config.siteUrl}/static/img/icons/icon-512.png` } },
+    ],
+  };
+  res.locals.meta = { title: `${config.siteName} — ${s.site_tagline}`, description: s.site_description, canonical: '/', type: 'website', jsonld };
+  const [blocks, popular] = await Promise.all([site.homepage(), mostRead()]);
+  res.render('home', { blocks, popular });
 });
 
 // ---------- Latest ----------
@@ -105,13 +118,22 @@ async function renderArticle(req, res, a, { preview = false } = {}) {
     author: a.author ? [{ '@type': 'Person', name: a.author.name, url: `${config.siteUrl}/author/${a.author.slug}` }] : [{ '@type': 'Organization', name: config.siteName }],
     publisher: { '@type': 'NewsMediaOrganization', name: config.siteName, url: config.siteUrl, logo: { '@type': 'ImageObject', url: `${config.siteUrl}/static/img/logo.png` } },
   };
+  const crumbs = [{ name: 'الرئيسية', url: '/' }];
+  if (a.parentSection) crumbs.push({ name: a.parentSection.name, url: `/section/${a.parentSection.slug}` });
+  if (a.section_name) crumbs.push({ name: a.section_name, url: `/section/${a.section_slug}` });
+  crumbs.push({ name: a.title, url: a.url });
+  const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${config.siteUrl}${c.url}` })) };
+  a.readMin = articles.readingMinutes(a.body);
   res.locals.meta = {
     title: a.seo_title || a.title, description: desc, canonical: a.url, type: 'article', image: img,
     published: a.published_at, modified: a.content_updated_at, section: a.section_name, tags: a.tags.map((t) => t.name),
-    jsonld, noindex: preview,
+    jsonld: [jsonld, breadcrumb], noindex: preview,
   };
   if (preview) res.set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'private, no-store');
-  res.render('article', { a, related: a.status === 'published' ? await articles.related(a) : [], preview, isOpinion });
+  const live = a.status === 'published';
+  const [related, popular] = live ? await Promise.all([articles.related(a), mostRead()]) : [[], []];
+  res.render('article', { a, related, popular: popular.filter((p) => p.id !== a.id).slice(0, 5), preview, isOpinion });
 }
 router.get('/news/:idslug', async (req, res, next) => {
   const m = /^(\d+)(?:-(.*))?$/.exec(req.params.idslug);
@@ -212,6 +234,25 @@ router.get('/dossier/:slug', async (req, res, next) => {
   const lastUpdate = [d.updated_at, ...items.map((i) => i.published_at)].sort().pop();
   res.locals.meta = { title: d.title, description: truncate(stripHtml(d.summary), 200), canonical: `/dossier/${d.slug}`, image: d.img_file ? `${config.siteUrl}${thumbUrl({ filename: d.img_file, variants: d.img_variants }, 1200)}` : null };
   res.render('dossier', { d, events, items, lastUpdate });
+});
+
+// ---------- Readership beacon (sent once per visit by the browser) ----------
+router.post('/v/:id', async (req, res) => {
+  const id = toInt(req.params.id);
+  if (id) await articles.countView(id);
+  res.set('Cache-Control', 'no-store').status(204).end();
+});
+
+// ---------- Web Push subscriptions (breaking news alerts) ----------
+router.post('/push/subscribe', async (req, res) => {
+  if (!push.enabled()) return res.status(503).json({ error: 'disabled' });
+  if (!push.validSub(req.body)) return res.status(400).json({ error: 'invalid subscription' });
+  await push.subscribe(req.body);
+  res.set('Cache-Control', 'no-store').status(201).json({ ok: true });
+});
+router.post('/push/unsubscribe', async (req, res) => {
+  await push.unsubscribe(req.body?.endpoint);
+  res.set('Cache-Control', 'no-store').json({ ok: true });
 });
 
 // ---------- Offline fallback (served by the service worker when there is no connection) ----------

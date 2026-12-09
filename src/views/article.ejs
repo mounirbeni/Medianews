@@ -1,6 +1,7 @@
 <%- include('partials/top') %>
 <% if (preview) { %><div class="preview-bar" role="status">معاينة خاصة بالطاقم — الحالة: <strong><%= STATUSES[a.status] %></strong>. هذه الصفحة غير متاحة للزوار. <a href="/admin/articles/<%= a.id %>/edit">العودة إلى التحرير</a></div><% } %>
-<article class="wrap article<%= isOpinion ? ' article--opinion' : '' %>">
+<% if (!preview) { %><div class="read-progress" aria-hidden="true"><span></span></div><% } %>
+<article class="wrap article<%= isOpinion ? ' article--opinion' : '' %>"<% if (!preview && a.status === 'published') { %> data-view="<%= a.id %>"<% } %>>
   <nav class="crumbs" aria-label="مسار التصفح">
     <a href="/">الرئيسية</a>
     <% if (a.parentSection) { %> › <a href="/section/<%= a.parentSection.slug %>"><%= a.parentSection.name %></a><% } %>
@@ -21,6 +22,7 @@
         <% if (a.published_at) { %>نُشر: <time datetime="<%= a.published_at %>"><%= t.dateTime(a.published_at) %></time><% } %>
         <% if (a.content_updated_at && a.content_updated_at > a.published_at) { %> · آخر تحديث: <time datetime="<%= a.content_updated_at %>"><%= t.dateTime(a.content_updated_at) %></time><% } %>
       </span>
+      <span class="byline__read">⏱ <%= a.readMin %> <%= a.readMin === 1 ? 'دقيقة' : a.readMin === 2 ? 'دقيقتان' : a.readMin <= 10 ? 'دقائق' : 'دقيقة' %> قراءة</span>
     </div>
     <% if (a.correction_note) { %><aside class="correction" role="note"><strong>تصحيح<% if (a.corrected_at) { %> (<%= t.dateTime(a.corrected_at) %>)<% } %>:</strong> <%= a.correction_note %></aside><% } %>
   </header>
@@ -87,7 +89,7 @@
         <button type="button" class="btn btn--ghost" data-copy="<%= full %>">نسخ الرابط</button>
         <a class="btn btn--ghost" href="https://www.facebook.com/sharer/sharer.php?u=<%= enc %>" target="_blank" rel="noopener">فيسبوك</a>
         <a class="btn btn--ghost" href="https://twitter.com/intent/tweet?url=<%= enc %>&text=<%= encT %>" target="_blank" rel="noopener">X</a>
-        <a class="btn btn--ghost" href="https://wa.me/?text=<%= encT %>%20<%= enc %>" target="_blank" rel="noopener">واتساب</a>
+        <a class="btn btn--ghost btn--wa" href="https://wa.me/?text=<%= encT %>%20<%= enc %>" target="_blank" rel="noopener">واتساب</a>
         <button type="button" class="btn btn--ghost js-native-share" hidden data-url="<%= full %>" data-title="<%= a.title %>">مشاركة…</button>
         <a class="report" href="/correction?url=<%= encodeURIComponent(a.url) %>">⚑ الإبلاغ عن خطأ</a>
         <span class="copy-status" role="status" aria-live="polite"></span>
@@ -99,6 +101,9 @@
     <aside class="article__aside">
       <% if (a.dossiers.length) { %>
         <div class="aside-box"><h2>ضمن ملف</h2><ul><% a.dossiers.forEach(function(d){ %><li><a href="/dossier/<%= d.slug %>">🗂 <%= d.title %></a></li><% }) %></ul></div>
+      <% } %>
+      <% if (popular.length) { %>
+        <div class="aside-box"><h2>الأكثر قراءة</h2><ol class="popular"><% popular.forEach(function(p){ %><li><div><a href="<%= p.url %>"><%= p.title %></a></div></li><% }) %></ol></div>
       <% } %>
       <% if (related.length) { %>
         <div class="aside-box"><h2>مواد ذات صلة</h2><% related.forEach(function(r){ %><%- include('partials/card', { a: r, variant: 'compact' }) %><% }) %></div>

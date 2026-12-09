@@ -5,6 +5,7 @@ const { q } = require('../db');
 const config = require('../config');
 const { clean, isEmail, randomToken, nowIso, isSafeUrl } = require('../lib/util');
 const { sendMail } = require('../lib/mailer');
+const { PgStore } = require('../lib/rate-store');
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ const FORMS = {
 };
 
 const formLimiter = rateLimit({
-  windowMs: config.rate.formWindowMin * 60 * 1000, limit: config.rate.formMax, standardHeaders: 'draft-7', legacyHeaders: false,
+  windowMs: config.rate.formWindowMin * 60 * 1000, limit: config.rate.formMax, standardHeaders: 'draft-7', legacyHeaders: false, store: new PgStore('form'),
   handler: async (req, res) => res.status(429).render('message', { title: 'محاولات كثيرة', text: 'لقد أرسلت عددًا كبيرًا من الطلبات. حاول مجددًا بعد قليل.', back: req.path }),
 });
 

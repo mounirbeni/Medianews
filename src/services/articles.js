@@ -93,6 +93,21 @@ async function list(f = {}, { limit = 20, offset = 0, order } = {}) {
 
 const latest = async (n = 10, f = {}) => (await list(f, { limit: n })).items;
 
+// Readership: one hit per page view (sent by the browser), aggregated per day
+async function countView(id) {
+  const r = await q.run("UPDATE articles SET views = views + 1 WHERE id = ? AND status = 'published'", id);
+  if (!r.changes) return false;
+  await q.run(`INSERT INTO article_views_daily(article_id, day, views) VALUES (?,?,1)
+    ON CONFLICT (article_id, day) DO UPDATE SET views = article_views_daily.views + 1`, id, nowIso().slice(0, 10));
+  return true;
+}
+async function mostRead(n = 5, days = 2) {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  return (await q.all(`${CARD_SELECT} JOIN (SELECT article_id, SUM(views) AS v FROM article_views_daily WHERE day >= ? GROUP BY article_id) mv ON mv.article_id = a.id
+    WHERE a.status = 'published' ORDER BY mv.v DESC, a.published_at DESC LIMIT ?`, since, n)).map(card);
+}
+const readingMinutes = (html) => Math.max(1, Math.round(stripHtml(html || '').split(/\s+/).filter(Boolean).length / 200));
+
 async function search(text, f = {}, opts = {}) {
   const match = ftsQuery(text);
   if (!match) return { items: [], total: 0 };
@@ -389,6 +404,6 @@ async function remove(user, id) {
 
 module.exports = {
   TYPES, OPINION_TYPES, MEDIA_TYPES, VERDICTS, STATUSES, ACTIONS, typeBySlug, articleUrl, card, CARD_SELECT,
-  list, latest, search, getFull, related, reindex, save, transition, allowedActions, runScheduler, restoreRevision, remove,
+  list, latest, countView, mostRead, readingMinutes, search, getFull, related, reindex, save, transition, allowedActions, runScheduler, restoreRevision, remove,
   canEdit, canView, sourcesToText, sectionTreeIds,
 };

@@ -41,6 +41,11 @@ const config = {
     formMax: Number(process.env.RATE_FORM_MAX) || 10,
     formWindowMin: Number(process.env.RATE_FORM_WINDOW_MIN) || 60,
   },
+  vapid: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || '',
+    privateKey: process.env.VAPID_PRIVATE_KEY || '',
+    subject: process.env.VAPID_SUBJECT || 'mailto:contact@mbnnews.ma',
+  },
   schedulerIntervalSec: Number(process.env.SCHEDULER_INTERVAL_SEC) || 30,
 };
 

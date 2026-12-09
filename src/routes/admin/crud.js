@@ -99,7 +99,7 @@ router.post('/:entity', async (req, res) => {
   if (def.stamp) d[def.stamp] = req.user.id;
   const cols = Object.keys(d);
   const id = Number((await q.run(`INSERT INTO ${def.table}(${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, ...cols.map((c) => d[c]))).lastInsertRowid);
-  if (def.afterSave) await def.afterSave(id, d, null);
+  if (def.afterSave) await def.afterSave(id, d, null, req.body);
   await audit(req.user, `${def.key}.create`, def.key, id, { name: d.name || d.title || d.label || d.text || d.email });
   res.redirect(`/admin/m/${def.key}/${id}/edit?ok=${encodeURIComponent('تم الحفظ.')}`);
 });
@@ -130,7 +130,7 @@ router.post('/:entity/:id', async (req, res) => {
   if (def.touch) d[def.touch] = new Date().toISOString();
   const cols = Object.keys(d);
   await q.run(`UPDATE ${def.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => d[c]), row.id);
-  if (def.afterSave) await def.afterSave(row.id, d, row);
+  if (def.afterSave) await def.afterSave(row.id, d, row, req.body);
   await audit(req.user, `${def.key}.update`, def.key, row.id, { name: d.name || d.title || d.label || d.text || d.email });
   res.redirect(`/admin/m/${def.key}/${row.id}/edit?ok=${encodeURIComponent('تم الحفظ.')}`);
 });

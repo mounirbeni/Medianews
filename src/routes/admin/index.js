@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit');
 const { q } = require('../../db');
 const config = require('../../config');
 const auth = require('../../lib/auth');
+const { PgStore } = require('../../lib/rate-store');
 const { audit } = require('../../lib/audit');
 const { clean, nowIso } = require('../../lib/util');
 const articles = require('../../services/articles');
@@ -13,7 +14,7 @@ router.use(async (req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollo
 
 const loginLimiter = rateLimit({
   windowMs: config.rate.loginWindowMin * 60 * 1000, limit: config.rate.loginMax, standardHeaders: 'draft-7', legacyHeaders: false,
-  skipSuccessfulRequests: true,
+  skipSuccessfulRequests: true, store: new PgStore('login'),
   handler: async (req, res) => res.status(429).render('admin/login', { error: 'محاولات دخول كثيرة. حاول مجددًا بعد بضع دقائق.', email: '', next: '' }),
 });
 
