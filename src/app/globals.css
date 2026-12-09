@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: #08080b;
+  --color-surface: #111115;
+  --color-surface-2: #17171c;
+  --glass-border: rgba(255, 255, 255, 0.065);
+  color-scheme: dark;
+}
+
+html { background: var(--color-bg); }
+body {
+  background: var(--color-bg);
+  color: #e2e8f0;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Cinematic backdrop (brand guide §3.5) */
+.backdrop {
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 0%, rgba(124, 58, 237, 0.11), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 10%, rgba(59, 130, 246, 0.07), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 60% 90%, rgba(6, 182, 212, 0.04), transparent 70%),
+    var(--color-bg);
+}
+
+::selection { background: rgba(124, 58, 237, 0.45); color: #fff; }
+
+:focus-visible { outline: 2px solid #a855f7; outline-offset: 2px; border-radius: 6px; }
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6; }
+  .eyebrow {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-primary-200/90;
+  }
+  .section-label {
+    @apply inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#c4b5fd]/85;
+  }
+  .section-label::before {
+    content: '';
+    @apply block h-px w-6;
+    background: linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.6));
+  }
+  .glass-card {
+    background: rgba(18, 18, 25, 0.85);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(24px) saturate(1.5);
+  }
+  .card-hover { transition: border-color .2s ease, box-shadow .2s ease, transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+  .card-hover:hover {
+    border-color: rgba(124, 58, 237, 0.35);
+    box-shadow: 0 0 0 1px rgba(124, 58, 237, 0.12), 0 8px 32px rgba(0, 0, 0, 0.3);
+    transform: translateY(-2px);
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition;
+    background: linear-gradient(135deg, #7c3aed, #6d28d9);
+    box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+  }
+  .btn-primary:hover { box-shadow: 0 0 32px rgba(124, 58, 237, 0.5); filter: brightness(1.08); }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-primary-500/50 hover:text-white;
+  }
+  .gradient-text {
+    background: linear-gradient(100deg, #e9d5ff 0%, #c084fc 28%, #818cf8 58%, #67e8f9 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .accent-line { height: 1px; background: linear-gradient(90deg, transparent, #7c3aed, #a855f7, #818cf8, transparent); }
+  .chip {
+    @apply inline-flex items-center rounded-full border border-primary-500/25 bg-primary-500/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-200;
+  }
+  .input {
+    @apply w-full rounded-xl border border-white/10 bg-surface-2 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-primary-500/60;
+    box-shadow: none;
+  }
+  .input:focus { box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+}
+
+/* Article body typography */
+.prose-news { @apply text-[17px] leading-[1.75] text-slate-200; }
+.prose-news > * + * { margin-top: 1.15em; }
+.prose-news h2 { @apply mt-10 text-2xl font-bold tracking-[-0.015em] text-white; }
+.prose-news h3 { @apply mt-8 text-xl font-semibold tracking-[-0.01em] text-white; }
+.prose-news a { @apply text-primary-200 underline decoration-primary-500/50 underline-offset-4 hover:decoration-primary-300; }
+.prose-news strong { @apply font-semibold text-white; }
+.prose-news ul { @apply list-disc pl-6; }
+.prose-news ol { @apply list-decimal pl-6; }
+.prose-news li + li { margin-top: .4em; }
+.prose-news li::marker { color: #a855f7; }
+.prose-news blockquote { @apply border-l-2 border-primary-500 pl-5 italic text-slate-300; }
+.prose-news code { @apply rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.88em] text-primary-100; }
+.prose-news pre { @apply overflow-x-auto rounded-xl border border-white/10 bg-dark-400 p-4; }
+.prose-news pre code { background: none; padding: 0; }
+.prose-news img { @apply rounded-xl border border-white/10; }
+.prose-news hr { @apply border-white/10; }
+.prose-news table { @apply w-full border-collapse text-sm; }
+.prose-news th, .prose-news td { @apply border border-white/10 px-3 py-2 text-left; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
