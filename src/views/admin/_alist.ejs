@@ -1,5 +1,0 @@
-<% if (!list.length) { %><p class="muted">لا شيء حاليًا.</p><% } else { %>
-<table class="table"><tbody><% list.forEach(function(a){ %>
-  <tr><td><a href="/admin/articles/<%= a.id %>/edit"><%= a.title %></a></td><td><span class="status status--<%= a.status %>"><%= STATUSES[a.status] %></span></td>
-  <td class="muted small"><%= a.status === 'scheduled' ? 'ينشر: ' + t.dateTime(a.scheduled_at) : t.dateTime(a.updated_at) %></td></tr>
-<% }) %></tbody></table><% } %>

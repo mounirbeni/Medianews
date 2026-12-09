@@ -1,9 +1,0 @@
-<%- include('partials/top') %>
-<div class="wrap page page--narrow">
-  <div class="msg<%= typeof error !== 'undefined' && error ? ' msg--error' : typeof ok !== 'undefined' && ok ? ' msg--ok' : '' %>" role="status">
-    <% if (typeof ok !== 'undefined' && ok) { %><p class="msg__icon" aria-hidden="true">✓</p><% } %>
-    <h1><%= title %></h1><p><%= text %></p>
-    <% if (typeof back !== 'undefined' && back) { %><a class="btn" href="<%= back %>">متابعة</a><% } %>
-  </div>
-</div>
-<%- include('partials/bottom') %>

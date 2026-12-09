@@ -1,9 +1,0 @@
-<% if (pg && pg.pages > 1) { %>
-<nav class="pager" aria-label="التنقل بين الصفحات">
-  <% if (pg.page > 1) { %><a rel="prev" href="<%= qs({ page: pg.page - 1 }) %>">→ السابق</a><% } %>
-  <% const start = Math.max(1, pg.page - 3), end = Math.min(pg.pages, pg.page + 3); for (let i = start; i <= end; i++) { %>
-    <% if (i === pg.page) { %><span aria-current="page"><%= i %></span><% } else { %><a href="<%= qs({ page: i }) %>"><%= i %></a><% } %>
-  <% } %>
-  <% if (pg.page < pg.pages) { %><a rel="next" href="<%= qs({ page: pg.page + 1 }) %>">التالي ←</a><% } %>
-</nav>
-<% } %>
