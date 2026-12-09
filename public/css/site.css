@@ -269,7 +269,6 @@ figcaption{font-size:.85rem;color:var(--muted);padding-top:6px}
   .cookie{bottom:calc(70px + env(safe-area-inset-bottom))}
 }
 @media (display-mode:standalone){
-  .masthead{padding-top:env(safe-area-inset-top)}
   a,button{-webkit-tap-highlight-color:transparent}
 }
 @media print{.appbar,.install{display:none}}
@@ -482,9 +481,20 @@ bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
   .appbar__i span{font-size:.72rem}
   .apppage{padding-top:6px}
 }
-@media (display-mode:standalone) and (max-width:760px){.masthead{padding-top:env(safe-area-inset-top)}}
 .art-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .btn .ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
 .save-btn[aria-pressed="true"] .ico{fill:currentColor}
 .m-only{display:none}
 @media (max-width:760px){.m-only{display:block}.newsbar{grid-template-columns:1fr}}
+/* v5.1: iPhone installed app — status bar strip, no double top gap, bottom bar flush */
+@media (display-mode:standalone){
+  body{padding-top:env(safe-area-inset-top)}
+  body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:#08090a;z-index:100}
+  .masthead{top:env(safe-area-inset-top)}
+}
+@media (max-width:760px){
+  body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+  body>main{flex:1 0 auto}
+  .appbar{padding-bottom:max(env(safe-area-inset-bottom),6px)}
+  .appbar::after{content:"";position:absolute;top:100%;left:0;right:0;height:120px;background:var(--surface)}
+}
