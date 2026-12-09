@@ -430,3 +430,42 @@ test('review: home lead, region/city split, search counts, forms, trust pages', 
   assert.doesNotMatch((await v.get('/rss.xml')).text, /خبر يهم جهة سوس ماسة كاملة/);
   assert.doesNotMatch((await v.get('/sitemap.xml')).text, new RegExp(`/news/${regA}-`));
 });
+
+test('security: cross-origin posts are rejected and staff actions still need the CSRF token', async () => {
+  const form = { name: 'قارئ', email: 'reader@example.com', subject: 'سؤال', message: 'رسالة اختبار كافية الطول.' };
+  const before = await q.val('SELECT count(*) FROM submissions');
+  // Foreign origin, foreign referer, browser-declared cross-site, and no origin at all
+  let r = await request(app).post('/contact').set('Origin', 'https://evil.example').type('form').send(form);
+  assert.equal(r.status, 403, 'foreign Origin rejected');
+  r = await request(app).post('/contact').set('Referer', 'https://evil.example/page').type('form').send(form);
+  assert.equal(r.status, 403, 'foreign Referer rejected');
+  r = await request(app).post('/contact').set('Origin', 'https://evil.example').set('Sec-Fetch-Site', 'cross-site').type('form').send(form);
+  assert.equal(r.status, 403, 'cross-site fetch rejected');
+  r = await request(app).post('/newsletter').set('Origin', 'null').type('form').send({ email: 'x@example.com' });
+  assert.equal(r.status, 403, 'opaque origin without fetch metadata rejected');
+  r = await request(app).post('/admin/login').set('Origin', 'https://evil.example').type('form').send({ email: 'admin@test.local', password: 'x' });
+  assert.equal(r.status, 403, 'login from a foreign origin rejected');
+  assert.equal(await q.val('SELECT count(*) FROM submissions'), before, 'nothing stored');
+  // Same-origin browser post (Origin: null under strict referrer settings, but Sec-Fetch-Site: same-origin) is accepted
+  r = await request(app).post('/contact').set('Origin', 'null').set('Sec-Fetch-Site', 'same-origin').type('form').send(form);
+  assert.equal(r.status, 200, 'same-origin browser post accepted');
+  // Referrer policy lets browsers send a real Origin
+  r = await request(app).get('/');
+  assert.equal(r.headers['referrer-policy'], 'strict-origin-when-cross-origin');
+
+  // Staff: a valid session alone is not enough; the per-session token is required
+  const ed = await login('editor');
+  const target = await q.val('SELECT id FROM articles ORDER BY id DESC LIMIT 1');
+  const statusBefore = await q.val('SELECT status FROM articles WHERE id = ?', target);
+  r = await ed.post(`/admin/articles/${target}/action`).type('form').send({ action: 'submit' });
+  assert.equal(r.status, 403, 'missing token rejected');
+  r = await ed.post(`/admin/articles/${target}/action`).type('form').send({ _csrf: 'f'.repeat(ed.csrf.length), action: 'submit' });
+  assert.equal(r.status, 403, 'wrong token rejected');
+  r = await ed.post(`/admin/articles/${target}/action`).set('Sec-Fetch-Site', 'same-origin').type('form').send({ action: 'submit' });
+  assert.equal(r.status, 403, 'same-origin metadata does not replace the staff token');
+  r = await ed.post('/admin/articles').set('Sec-Fetch-Site', 'same-origin').type('form').send({ title: 'بدون رمز', lead: 'x', body: '<p>x</p>', type: 'news', section_id: sectionId });
+  assert.equal(r.status, 403, 'creating without token rejected');
+  assert.equal(await q.val('SELECT status FROM articles WHERE id = ?', target), statusBefore, 'article unchanged');
+  r = await ed.get('/admin');
+  assert.equal(r.status, 200, 'session still valid');
+});

@@ -21,7 +21,7 @@ const config = {
   // PostgreSQL connection string (production, e.g. Neon). Without it, an embedded PostgreSQL (PGlite) is stored in DATABASE_PATH.
   databaseUrl: (isPreview ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL) || '',
   dbPath: resolve(process.env.DATABASE_PATH, './data/pgdata'),
-  cronSecret: process.env.CRON_SECRET || '',
+  cronSecret: (isPreview && process.env.PREVIEW_CRON_SECRET) || process.env.CRON_SECRET || '',
   uploadDir: resolve(process.env.UPLOAD_DIR, './uploads'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 50,
   maxImageMb: Number(process.env.MAX_IMAGE_MB) || 10,
