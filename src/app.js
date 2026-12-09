@@ -158,9 +158,9 @@ function createApp({ serverless = false } = {}) {
     L.flash = null;
     if (req.query.ok) L.flash = { type: 'ok', text: String(req.query.ok).slice(0, 200) };
     if (!req.path.startsWith('/admin') || /^\/admin\/articles\/\d+\/preview$/.test(req.path)) {
-      [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasDemo, L.hasContent] = await Promise.all([
+      [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasContent] = await Promise.all([
         site.settings(), site.sectionsTree({ menuOnly: true }), site.menu('header'), site.menu('footer'),
-        site.footerPages(), site.activeBreaking(), site.hasDemo(), site.hasContent(),
+        site.footerPages(), site.activeBreaking(), site.hasContent(),
       ]);
       L.today = time.longDate(new Date());
       const freq = (L.settings.newsletter_frequency || '').trim();

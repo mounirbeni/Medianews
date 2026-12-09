@@ -440,3 +440,4 @@ figcaption{font-size:.85rem;color:var(--muted);padding-top:6px}
 .logo--footer .logo__img{height:40px}
 @media (max-width:760px){.logo__img{height:32px}}
 @media (max-width:420px){.logo__img{height:26px}}
+.demo-tag{display:inline-block;background:#fff4d6;color:#7a4b00;border:1px dashed #c98a00;border-radius:4px;padding:0 .4em;font-size:.75rem;font-weight:700;margin-inline-end:.4em}[data-theme=dark] .demo-tag{background:#3a2c00;color:#ffd77a}

@@ -7,6 +7,7 @@
   <% } %>
   <div class="card__body">
     <div class="card__kicker">
+      <% if (a.is_demo) { %><span class="demo-tag">محتوى تجريبي</span><% } %>
       <% if (st || a.type !== 'news') { %><span class="type type--<%= a.type %>"><%= TYPES[a.type] ? TYPES[a.type].label : a.type %></span><% } %>
       <% if (a.section_name) { %><a href="/section/<%= a.section_slug %>"><%= a.section_name %></a><% } %>
     </div>

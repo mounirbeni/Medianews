@@ -1,0 +1,19 @@
+<%- include('_top', { title: 'وضع العرض التجريبي' }) %>
+<div class="pagehead"><h1>وضع العرض التجريبي</h1></div>
+<% const M = { seeded: 'اكتملت إضافة المحتوى التجريبي.', partial: 'أُضيف جزء من المحتوى؛ اضغط «إضافة/إكمال» مرة أخرى لإتمامه.', cleaned: 'حُذف المحتوى التجريبي كله، ولم تُمسّ المقالات الحقيقية.', off: 'أُوقف وضع العرض التجريبي.' }; if (M[msg]) { %><div class="alert alert--ok"><%= M[msg] %></div><% } %>
+<section class="panel">
+  <p>المواد التجريبية تحمل وسم «محتوى تجريبي»، ولا تظهر للزوار ولا في البحث العام ولا في RSS وخرائط الموقع والإشعارات. تراها أنت وحدك بالقوالب الحقيقية حين تفعّل وضع العرض.</p>
+  <dl class="meta">
+    <dt>المقالات التجريبية</dt><dd><%= st.articles %> / <%= st.total %> (منشورة: <%= st.published %>)</dd>
+    <dt>الصور</dt><dd><%= st.images %></dd><dt>الملفات المفتوحة</dt><dd><%= st.dossiers %></dd>
+    <dt>المقالات الحقيقية</dt><dd><%= st.real %> (لا تتأثر)</dd>
+    <dt>الحالة</dt><dd><%= on ? 'وضع العرض مفعّل في هذا المتصفح' : 'وضع العرض غير مفعّل' %></dd>
+  </dl>
+  <div class="actions">
+    <form method="post" action="/admin/demo/seed"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn" type="submit"><%= st.articles >= st.total ? 'تحديث/إكمال المحتوى التجريبي' : 'إضافة/إكمال المحتوى التجريبي' %></button></form>
+    <% if (st.published) { %><form method="post" action="/admin/demo/view"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="on" value="<%= on ? '0' : '1' %>"><button class="btn btn--primary" type="submit"><%= on ? 'إيقاف وضع العرض' : 'فتح الموقع في وضع العرض' %></button></form><% } %>
+    <% if (st.articles || st.images || st.dossiers) { %><form method="post" action="/admin/demo/clean" onsubmit="return confirm('حذف كل المحتوى التجريبي؟ لن تتأثر المقالات الحقيقية.')"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn--danger" type="submit">حذف المحتوى التجريبي</button></form><% } %>
+  </div>
+  <p class="muted">من سطر الأوامر: <code>npm run seed:demo</code> للإضافة (لا يكرّر المواد)، و<code>npm run demo:remove</code> للحذف.</p>
+</section>
+<%- include('_bottom') %>

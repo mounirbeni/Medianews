@@ -9,6 +9,7 @@
   </nav>
   <header class="article__head">
     <a class="type type--<%= a.type %> type--big" href="/type/<%= TYPES[a.type] ? TYPES[a.type].slug : 'news' %>"><%= a.typeLabel %></a>
+    <% if (a.is_demo) { %><span class="demo-tag">محتوى تجريبي</span><% } %>
     <h1 class="article__title"><%= a.title %></h1>
     <% if (a.lead) { %><p class="article__lead"><%= a.lead %></p><% } %>
     <% if (a.type === 'factcheck' && a.verdict) { %><p class="verdict verdict--<%= a.verdict %>">الحكم: <strong><%= VERDICTS[a.verdict] %></strong></p><% } %>

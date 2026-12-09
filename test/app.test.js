@@ -469,3 +469,42 @@ test('security: cross-origin posts are rejected and staff actions still need the
   r = await ed.get('/admin');
   assert.equal(r.status, 200, 'session still valid');
 });
+
+test('demo mode: seed is idempotent, hidden from visitors and feeds, visible to staff in demo view, clean leaves real articles', async () => {
+  const realBefore = Number(await q.val('SELECT COUNT(*) FROM articles WHERE is_demo = 0'));
+  const admin = await login('admin');
+  let r = await admin.post('/admin/demo/seed').type('form').send({ _csrf: admin.csrf });
+  assert.equal(r.status, 302);
+  for (let i = 0; i < 5 && !/seeded/.test(r.headers.location); i++) r = await admin.post('/admin/demo/seed').type('form').send({ _csrf: admin.csrf });
+  assert.match(r.headers.location, /seeded/);
+  const n = Number(await q.val("SELECT COUNT(*) FROM articles WHERE is_demo = 1 AND status = 'published'"));
+  assert.ok(n >= 18 && n <= 24, `demo count ${n}`);
+  await admin.post('/admin/demo/seed').type('form').send({ _csrf: admin.csrf });
+  assert.equal(Number(await q.val('SELECT COUNT(*) FROM articles WHERE is_demo = 1')), n, 'seed does not duplicate');
+
+  const slug = 'demo-water-dams';
+  const title = await q.val('SELECT title FROM articles WHERE slug = ?', slug);
+  const url = (await q.get('SELECT id, slug FROM articles WHERE slug = ?', slug));
+  const visitor = agent();
+  for (const p of ['/', '/latest', `/search?q=${encodeURIComponent('السدود')}`, '/rss.xml', '/sitemap.xml', '/news-sitemap.xml']) {
+    const res = await visitor.get(p);
+    assert.ok(!res.text.includes(slug) && !res.text.includes(title), `visitor sees demo on ${p}`);
+  }
+  const art = await admin.get('/admin/demo');
+  assert.equal(art.status, 200);
+  // staff without demo cookie: public pages stay clean
+  assert.ok(!(await admin.get('/')).text.includes('محتوى تجريبي'));
+  r = await admin.post('/admin/demo/view').type('form').send({ _csrf: admin.csrf, on: '1' });
+  assert.equal(r.status, 302);
+  const home = await admin.get('/');
+  assert.match(home.text, /محتوى تجريبي/);
+  assert.match(home.headers['cache-control'], /no-store/);
+  assert.ok(!(await admin.get('/rss.xml')).text.includes(slug), 'feeds never include demo');
+  assert.equal((await visitor.get(`/news/${url.id}-${url.slug}`)).status, 404);
+  assert.equal((await admin.get(`/news/${url.id}-${url.slug}`)).status, 200);
+
+  r = await admin.post('/admin/demo/clean').type('form').send({ _csrf: admin.csrf });
+  assert.equal(r.status, 302);
+  assert.equal(Number(await q.val('SELECT COUNT(*) FROM articles WHERE is_demo = 1')), 0);
+  assert.equal(Number(await q.val('SELECT COUNT(*) FROM articles WHERE is_demo = 0')), realBefore);
+});

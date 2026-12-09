@@ -29,7 +29,7 @@
     ['/admin/m/sections', 'الأقسام', 'taxonomy.manage'], ['/admin/m/tags', 'الوسوم', 'tags.manage'], ['/admin/m/regions', 'الجهات', 'taxonomy.manage'],
     ['/admin/m/cities', 'المدن', 'taxonomy.manage'], ['/admin/m/authors', 'الكتّاب', 'taxonomy.manage'], ['/admin/m/pages', 'الصفحات الثابتة', 'pages.manage'],
     ['/admin/m/menus', 'القوائم', 'menus.manage'], ['/admin/subscribers', 'النشرة البريدية', 'subscribers.manage'], ['/admin/m/users', 'المستخدمون', 'users.manage'],
-    ['/admin/m/redirects', 'إعادة التوجيه', 'settings.manage'], ['/admin/settings', 'الإعدادات', 'settings.manage'], ['/admin/audit', 'سجل الإجراءات', 'audit.view'],
+    ['/admin/m/redirects', 'إعادة التوجيه', 'settings.manage'], ['/admin/settings', 'الإعدادات', 'settings.manage'], ['/admin/demo', 'وضع العرض التجريبي', 'settings.manage'], ['/admin/audit', 'سجل الإجراءات', 'audit.view'],
   ]; %>
   <ul><% nav.forEach(function(n){ if (n[2] && !can(n[2])) return; const cur = path === n[0] || (n[0] !== '/admin' && n[0] !== '/admin/articles/new' && path.startsWith(n[0] + '/') && !(n[0] === '/admin/articles' && path === '/admin/articles/new')); %>
     <li><a href="<%= n[0] %>"<% if (cur) { %> aria-current="page"<% } %>><%= n[1] %></a></li><% }) %></ul>

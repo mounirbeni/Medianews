@@ -63,6 +63,7 @@ router.get('/', async (req, res) => {
 
 router.use('/articles', require('./articles'));
 router.use('/media', require('./media'));
+router.use('/demo', require('./demo'));
 router.use('/m', require('./crud'));
 router.use(require('./misc'));
 

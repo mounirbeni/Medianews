@@ -44,7 +44,6 @@ async function loadBreaking() {
 const menu = (name) => memo(`menu:${name}`, 60, () => q.all('SELECT * FROM menu_items WHERE menu = ? ORDER BY position, id', name));
 const footerPages = () => memo('footerPages', 60, () => q.all('SELECT slug, title FROM pages WHERE in_footer = 1 ORDER BY position, id'));
 const hasContent = () => memo('hasContent', 30, () => q.get(`SELECT 1 FROM articles a WHERE ${pub()} LIMIT 1`).then(Boolean));
-const hasDemo = () => memo('hasDemo', 60, () => q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean));
 
 async function blockItems(block, used) {
   const manual = (await q.all(`${articles.CARD_SELECT} JOIN home_block_items hi ON hi.article_id = a.id
@@ -88,4 +87,4 @@ async function homepage(leadMode = 'auto') {
   return blocks;
 }
 
-module.exports = { hasContent, hasDemo, settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };
+module.exports = { hasContent, settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };
