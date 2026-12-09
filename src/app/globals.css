@@ -103,3 +103,39 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ── App shell ────────────────────────────────────────────────────────────
+   Desktop: normal page scroll with a sticky header.
+   Phones/tablets (<1024px): fixed header and bottom tab bar, content scrolls
+   inside #appscroll, so nothing moves like a native app. */
+.app-shell { display: flex; min-height: 100vh; flex-direction: column; }
+.app-scroll { display: flex; flex: 1 1 auto; flex-direction: column; }
+.tabbar { display: none; }
+
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+
+@media (max-width: 1023.98px) {
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .app-shell { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  .app-header { position: relative; flex: none; }
+  .app-scroll {
+    min-height: 0; overflow-x: hidden; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+  }
+  .app-scroll > * { flex-shrink: 0; }
+  .tabbar {
+    display: block; flex: none; height: 58px;
+    background: rgba(8, 8, 11, 0.97);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    -webkit-user-select: none; user-select: none;
+  }
+  .tabbar a { -webkit-touch-callout: none; }
+  .app-scroll > footer { display: none; }
+  .app-scroll > main { padding-bottom: 2rem; }
+  .tabbar a:active svg { transform: scale(0.9); }
+}
+
+/* Installed app (home-screen PWA): use the full screen height. */
+@media (max-width: 1023.98px) and (display-mode: standalone) {
+  .app-shell { height: 100lvh; }
+}

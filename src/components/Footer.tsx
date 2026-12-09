@@ -5,7 +5,7 @@ import { SITE_TAGLINE } from '@/lib/format';
 
 export default function Footer() {
   return (
-    <footer className="mt-24 border-t border-white/[0.06] bg-dark-400/60">
+    <footer className="mt-16 border-t lg:mt-24 border-white/[0.06] bg-dark-400/60">
       <div className="accent-line opacity-60" />
       <div className="container-x grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="space-y-4">

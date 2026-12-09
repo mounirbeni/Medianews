@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import ArticleCard from '@/components/ArticleCard';
 import Cover from '@/components/Cover';
+import SaveButton from '@/components/SaveButton';
 import ShareBar from '@/components/ShareBar';
 import { bumpViews, getPublished, related } from '@/lib/articles';
 import { SITE_NAME, SITE_URL, articleUrl, coverUrl, fmtDate } from '@/lib/format';
@@ -67,7 +68,10 @@ export default async function ArticlePage({ params }: Props) {
           <time dateTime={a.published_at ?? undefined}>{fmtDate(a.published_at)}</time>
           <span aria-hidden className="text-slate-600">·</span>
           <span>{a.reading_min} min read</span>
-          <div className="ml-auto"><ShareBar url={url} title={a.title} /></div>
+          <div className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:justify-end">
+            <SaveButton item={{ slug: a.slug, title: a.title, excerpt: a.excerpt, cover: a.cover_id, category: a.category_name, date: a.published_at }} />
+            <ShareBar url={url} title={a.title} />
+          </div>
         </div>
       </header>
 

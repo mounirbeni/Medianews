@@ -14,10 +14,12 @@ export const metadata: Metadata = {
   alternates: { canonical: '/', types: { 'application/rss+xml': [{ url: '/feed.xml', title: SITE_NAME }] } },
   openGraph: { type: 'website', siteName: SITE_NAME, locale: 'en_US', url: SITE_URL },
   twitter: { card: 'summary_large_image' },
-  icons: { icon: '/brand-icon.webp', apple: '/brand-icon.webp' },
+  icons: { icon: [{ url: '/icon-192.png', sizes: '192x192' }], apple: '/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'MBN News', statusBarStyle: 'black' },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: '#08080b', colorScheme: 'dark', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#08080b', colorScheme: 'dark', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
