@@ -42,6 +42,7 @@ router.get('/section/:slug/rss.xml', async (req, res, next) => {
 });
 
 router.get('/robots.txt', async (req, res) => {
+  if (config.isPreview) return res.type('text/plain').send('User-agent: *\nDisallow: /\n');
   res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /search\nDisallow: /newsletter/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/news-sitemap.xml')}\n`);
 });
 
@@ -56,8 +57,8 @@ router.get('/sitemap.xml', async (req, res) => {
   for (const a of await q.all("SELECT id, slug, published_at, content_updated_at FROM articles WHERE status = 'published' ORDER BY published_at DESC LIMIT 45000")) {
     add(`/news/${a.id}-${encodeURIComponent(a.slug)}`, a.content_updated_at || a.published_at, 'weekly', '0.7');
   }
-  for (const au of await q.all('SELECT slug FROM authors')) add(`/author/${encodeURIComponent(au.slug)}`, null, 'weekly', '0.4');
-  for (const t of await q.all('SELECT DISTINCT t.slug FROM tags t JOIN article_tags at ON at.tag_id = t.id')) add(`/tag/${encodeURIComponent(t.slug)}`, null, 'weekly', '0.4');
+  for (const au of await q.all("SELECT slug FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND a.status = 'published')")) add(`/author/${encodeURIComponent(au.slug)}`, null, 'weekly', '0.4');
+  for (const t of await q.all("SELECT DISTINCT t.slug FROM tags t JOIN article_tags at ON at.tag_id = t.id JOIN articles a ON a.id = at.article_id AND a.status = 'published'")) add(`/tag/${encodeURIComponent(t.slug)}`, null, 'weekly', '0.4');
   for (const d of await q.all('SELECT slug, updated_at FROM dossiers WHERE published = 1')) add(`/dossier/${encodeURIComponent(d.slug)}`, d.updated_at, 'daily', '0.6');
   for (const p of await q.all('SELECT slug, updated_at FROM pages')) add(`/page/${encodeURIComponent(p.slug)}`, p.updated_at, 'monthly', '0.3');
   res.type('application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=600')

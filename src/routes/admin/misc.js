@@ -116,6 +116,8 @@ const SETTING_FIELDS = [
   ['contact_phone', 'هاتف التواصل'], ['address', 'العنوان'], ['social_facebook', 'رابط فيسبوك'], ['social_x', 'رابط X'],
   ['social_youtube', 'رابط يوتيوب'], ['social_instagram', 'رابط إنستغرام'], ['footer_note', 'نص التذييل'],
   ['newsletter_enabled', 'تفعيل نموذج النشرة (1/0)'], ['cookie_banner', 'إظهار إشعار ملفات الارتباط (1/0)'],
+  ['newsletter_frequency', 'وتيرة إرسال النشرة كما تظهر للقراء (مثال: كل صباح). اتركه فارغًا إن كان الإرسال غير منتظم'],
+  ['home_lead_mode', 'الخبر الرئيسي عند عدم اختياره يدويًا: auto = أحدث مادة بصورة، latest = البدء مباشرة بآخر الأخبار'],
 ];
 router.get('/settings', requirePerm('settings.manage'), async (req, res) => {
   res.render('admin/settings', { s: await site.settings(), fields: SETTING_FIELDS, mail: { transport: config.mail.transport, host: config.mail.host, from: config.mail.from } });

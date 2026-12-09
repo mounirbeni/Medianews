@@ -21,6 +21,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@fontsource/noto-kufi-arabic": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
+    "@vercel/functions": "^3.12.2",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",

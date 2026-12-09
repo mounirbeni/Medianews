@@ -31,36 +31,45 @@
   <% } %>
 
   <% if (typeof regionPicker !== 'undefined') { const rp = regionPicker; %>
-  <form class="filters" action="/regions" method="get">
-    <label>الجهة <select name="region" id="region-select" data-cities='<%- JSON.stringify(rp.regions.map(function(r){ return { slug: r.slug, cities: r.cities.map(function(c){ return [c.slug, c.name]; }) }; })).replace(/'/g, "&#39;") %>'>
+  <p class="current-pick" role="status">الاختيار الحالي: <strong><%= rp.region.name %></strong><% if (rp.city) { %> › <strong><%= rp.city.name %></strong><% } else { %> › <span class="muted">كل المدن</span><% } %></p>
+  <form class="filters" action="/regions" method="get" aria-label="اختيار الجهة والمدينة">
+    <label for="region-select">الجهة <select name="region" id="region-select" data-cities='<%- JSON.stringify(rp.regions.map(function(r){ return { slug: r.slug, cities: r.cities.map(function(c){ return [c.slug, c.name]; }) }; })).replace(/'/g, "&#39;") %>'>
       <% rp.regions.forEach(function(r){ %><option value="<%= r.slug %>"<% if (r.id === rp.region.id) { %> selected<% } %>><%= r.name %></option><% }) %>
     </select></label>
-    <label>المدينة <select name="city" id="city-select">
+    <label for="city-select">المدينة <select name="city" id="city-select">
       <option value="">كل المدن</option>
       <% rp.regions.find(function(r){ return r.id === rp.region.id; }).cities.forEach(function(c){ %><option value="<%= c.slug %>"<% if (rp.city && rp.city.id === c.id) { %> selected<% } %>><%= c.name %></option><% }) %>
     </select></label>
-    <button class="btn" type="submit">تغيير</button>
+    <div class="filters__actions"><button class="btn" type="submit">عرض</button><a class="btn btn--ghost" href="/regions">كل الجهات</a></div>
   </form>
+  <% if (rp.city) { %><h2 class="subhead">أخبار المدينة</h2><% } %>
   <% } %>
 
-  <% if (typeof filters !== 'undefined') { %>
-  <form class="filters" method="get" action="/latest">
-    <label>القسم <select name="section"><option value="">كل الأقسام</option>
-      <% filters.sections.forEach(function(s){ %><option value="<%= s.slug %>"<% if (filters.section === s.slug) { %> selected<% } %>><%= s.parent_id ? '— ' : '' %><%= s.name %></option><% }) %>
+  <% if (typeof filters !== 'undefined') { const active = filters.section || filters.date; %>
+  <form class="filters" method="get" action="/latest" aria-label="تصفية آخر الأخبار">
+    <label for="lf-section">القسم <select id="lf-section" name="section"><option value="">كل الأقسام</option>
+      <%- include('partials/section-options', { sections: filters.sections, selected: filters.section }) %>
     </select></label>
-    <label>التاريخ <input type="date" name="date" value="<%= filters.date %>"></label>
-    <button class="btn" type="submit">تصفية</button>
-    <% if (filters.section || filters.date) { %><a href="/latest">إلغاء التصفية</a><% } %>
+    <label for="lf-date">التاريخ <input id="lf-date" type="date" name="date" value="<%= filters.date %>"></label>
+    <div class="filters__actions"><button class="btn" type="submit">تصفية</button>
+    <% if (active) { %><a class="btn btn--ghost" href="/latest">مسح الفلاتر</a><% } %></div>
   </form>
+  <% if (active) { %><p class="result-count" role="status"><%= pg.total %> <%= pg.total === 1 ? 'مادة' : 'مادة' %> مطابقة</p><% } %>
   <% } %>
 
   <% if (!items.length) { %>
-    <div class="empty"><h2>لا توجد مواد هنا بعد</h2><p>لم تُنشر أي مادة تطابق هذه الصفحة حتى الآن. عد لاحقًا أو تصفح <a href="/latest">آخر الأخبار</a>.</p></div>
+    <div class="empty"><h2>لا توجد مواد هنا بعد</h2><p><%= typeof emptyText !== 'undefined' && emptyText ? emptyText : 'لم تُنشر أي مادة في هذه الصفحة حتى الآن.' %><% if (hasContent && path !== '/latest') { %> يمكنك تصفح <a href="/latest">آخر الأخبار</a>.<% } %></p></div>
   <% } else if (typeof grid !== 'undefined' && grid) { %>
     <div class="grid grid--3"><% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'tile', showType: true }) %><% }) %></div>
   <% } else { %>
     <div class="list"><% items.forEach(function(a){ %><%- include('partials/card', { a, variant: 'row', showType: typeof showType !== 'undefined' && showType }) %><% }) %></div>
   <% } %>
   <%- include('partials/pagination') %>
+  <% if (typeof regionWide !== 'undefined' && regionWide.length) { %>
+  <section aria-labelledby="rw-h"><h2 class="subhead" id="rw-h">على مستوى جهة <%= regionPicker.region.name %></h2>
+    <div class="list"><% regionWide.forEach(function(a){ %><%- include('partials/card', { a, variant: 'row' }) %><% }) %></div>
+    <p><a href="/region/<%= regionPicker.region.slug %>">كل أخبار الجهة</a></p>
+  </section>
+  <% } %>
 </div>
 <%- include('partials/bottom') %>

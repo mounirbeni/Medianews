@@ -7,6 +7,28 @@
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
 
+  // "More" sections menu (click / keyboard; Escape closes)
+  var moreBtn = document.querySelector('.more-toggle');
+  var moreMenu = document.getElementById('more-menu');
+  if (moreBtn && moreMenu) {
+    var setMore = function (open) { moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); moreMenu.classList.toggle('is-open', open); };
+    moreBtn.addEventListener('click', function (e) { e.stopPropagation(); setMore(moreBtn.getAttribute('aria-expanded') !== 'true'); });
+    document.addEventListener('click', function (e) { if (!moreMenu.contains(e.target)) setMore(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (moreBtn.getAttribute('aria-expanded') === 'true') { setMore(false); moreBtn.focus(); }
+      if (nav && nav.classList.contains('is-open') && toggle) { nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
+    });
+  }
+
+  // Forms: move focus to the first field that needs fixing; in-page links to a field focus it
+  var invalid = document.querySelector('form [aria-invalid="true"]');
+  if (invalid) invalid.focus();
+  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+    var target = document.getElementById(a.getAttribute('href').slice(1));
+    if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) a.addEventListener('click', function (e) { e.preventDefault(); target.focus(); target.select && target.select(); });
+  });
+
   var status = document.querySelector('.copy-status');
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {

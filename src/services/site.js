@@ -7,13 +7,15 @@ const { memo } = require('../lib/cache');
 const DEFAULT_SETTINGS = {
   site_tagline: 'جريدة إلكترونية مغربية مستقلة',
   site_description: 'MBNNEWS — أخبار المغرب والجهات والعالم: سياسة، اقتصاد، مجتمع، رياضة، ثقافة، علوم، بيئة ورأي.',
-  contact_email: 'contact@mbnnews.ma',
+  contact_email: '',
   contact_phone: '',
   address: 'الرباط، المغرب',
   social_facebook: '', social_x: '', social_youtube: '', social_instagram: '',
   footer_note: 'جميع الحقوق محفوظة',
   newsletter_enabled: '1',
   cookie_banner: '1',
+  newsletter_frequency: '',
+  home_lead_mode: 'auto',
 };
 
 const settings = () => memo('settings', 60, loadSettings);
@@ -40,11 +42,13 @@ async function loadBreaking() {
 
 const menu = (name) => memo(`menu:${name}`, 60, () => q.all('SELECT * FROM menu_items WHERE menu = ? ORDER BY position, id', name));
 const footerPages = () => memo('footerPages', 60, () => q.all('SELECT slug, title FROM pages WHERE in_footer = 1 ORDER BY position, id'));
+const hasContent = () => memo('hasContent', 30, () => q.get("SELECT 1 FROM articles WHERE status = 'published' LIMIT 1").then(Boolean));
 const hasDemo = () => memo('hasDemo', 60, () => q.get('SELECT 1 FROM articles WHERE is_demo = 1 LIMIT 1').then(Boolean));
 
 async function blockItems(block, used) {
   const manual = (await q.all(`${articles.CARD_SELECT} JOIN home_block_items hi ON hi.article_id = a.id
     WHERE hi.block_id = ? AND a.status = 'published' ORDER BY hi.position LIMIT ?`, block.id, block.item_limit)).map(articles.card);
+  block.manual = manual.length;
   if (manual.length >= block.item_limit || block.kind === 'hero' && manual.length) return manual;
   const f = { exclude: [...used, ...manual.map((m) => m.id)] };
   if (block.kind === 'minute') f.types = ['brief'];
@@ -56,7 +60,7 @@ async function blockItems(block, used) {
 }
 
 // Homepage: ordered blocks controlled by editors
-async function homepage() {
+async function homepage(leadMode = 'auto') {
   const blocks = await q.all(`SELECT b.*, s.name AS section_name, s.slug AS section_slug FROM home_blocks b
     LEFT JOIN sections s ON s.id = b.section_id WHERE b.active = 1 ORDER BY b.position, b.id`);
   const used = [];
@@ -73,9 +77,14 @@ async function homepage() {
       continue;
     }
     b.items = await blockItems(b, b.kind === 'latest' ? [] : used);
+    if (b.kind === 'hero') {
+      // One lead story: the editor's pick, else (mode "auto") the latest story with an image
+      const lead = b.manual ? b.items[0] : leadMode === 'latest' ? null : (b.items.find((i) => i.image) || b.items[0]);
+      b.items = lead ? [lead] : [];
+    }
     if (b.kind !== 'latest') used.push(...b.items.map((i) => i.id));
   }
   return blocks;
 }
 
-module.exports = { hasDemo, settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };
+module.exports = { hasContent, hasDemo, settings, setSetting, sectionsTree, activeBreaking, menu, footerPages, homepage, DEFAULT_SETTINGS };

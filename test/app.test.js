@@ -364,3 +364,69 @@ test('upgrade: cache headers, news sitemap, view counter, most read, push valida
   r = await v.post('/push/subscribe').send({ endpoint: 'http://insecure' });
   assert.ok([400, 503].includes(r.status));
 });
+
+test('review: home lead, region/city split, search counts, forms, trust pages', async () => {
+  const chief = { id: await q.val("SELECT id FROM users WHERE email = 'chief@test.local'"), role: 'chief' };
+  const v = agent();
+  const mk = async (title, extra = {}) => {
+    const id = await articles.save(chief, null, { title, section_id: subSectionId, body: '<p>نص يتحدث عن الزعفران في تالوين.</p>', ...extra });
+    await articles.transition(chief, id, 'publish');
+    return id;
+  };
+  const cityA = await mk('[اختبار] خبر خاص بمدينة أكادير عن الميناء', { cities: [cityId] });
+  const regA = await mk('[اختبار] خبر يهم جهة سوس ماسة كاملة', { regions: [regionId] });
+
+  // Home: one lead + latest list + region picker
+  let r = await v.get('/');
+  assert.equal((r.text.match(/class="lead"/g) || []).length, 1);
+  assert.match(r.text, /class="headlines"/);
+  assert.match(r.text, /id="pick-region"/);
+  assert.match(r.text, /href="\/regions">كل الجهات/);
+
+  // City page separates city news from region-wide news
+  r = await v.get('/region/souss-massa/agadir');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /الاختيار الحالي/);
+  const cityPart = r.text.split('على مستوى جهة')[0];
+  assert.match(cityPart, /خبر خاص بمدينة أكادير/);
+  assert.doesNotMatch(cityPart, /خبر يهم جهة سوس ماسة كاملة/);
+  assert.match(r.text.split('على مستوى جهة')[1] || '', /خبر يهم جهة سوس ماسة كاملة/);
+
+  // Search: title, body word, no results
+  r = await v.get(`/search?q=${encodeURIComponent('ميناء أكادير')}`);
+  assert.match(r.text, /result-count/);
+  assert.match(r.text, /خبر خاص بمدينة أكادير/);
+  r = await v.get(`/search?q=${encodeURIComponent('الزعفران')}`);
+  assert.match(r.text, /خبر يهم جهة سوس ماسة/);
+  r = await v.get(`/search?q=${encodeURIComponent('كلمةلاوجودلها')}&section=markets`);
+  assert.match(r.text, /لا توجد نتائج/);
+  assert.match(r.text, /مسح الفلاتر/);
+  assert.match(r.text, /<optgroup label="الاقتصاد">/);
+
+  // Forms: field-level error, input kept; right of reply stored
+  r = await v.post('/right-of-reply').type('form').send({ name: 'مواطن', email: 'bad', message: 'نص الرد على المادة المنشورة.', article_url: '/news/1-x' });
+  assert.equal(r.status, 422);
+  assert.match(r.text, /id="f-email-err"/);
+  assert.match(r.text, /نص الرد على المادة المنشورة/);
+  r = await v.post('/right-of-reply').type('form').send({ name: 'مواطن', email: 'c@example.com', message: 'نص الرد على المادة المنشورة.', article_url: '/news/1-x' });
+  assert.equal(r.status, 200);
+  assert.ok(await q.get("SELECT 1 FROM submissions WHERE kind = 'reply' AND email = 'c@example.com'"));
+
+  // Newsletter page keeps the typed address on error
+  r = await v.post('/newsletter').type('form').send({ email: 'not-valid' });
+  assert.equal(r.status, 422);
+  assert.match(r.text, /value="not-valid"/);
+
+  // Editorial team: no setup text, no internal role names
+  await q.run("UPDATE authors SET title = 'مدير النظام' WHERE user_id = ?", chief.id);
+  await q.run('UPDATE articles SET author_id = (SELECT id FROM authors WHERE user_id = ?) WHERE id = ?', chief.id, cityA);
+  r = await v.get('/page/editorial-team');
+  assert.doesNotMatch(r.text, /يمكن تعديل هذا النص/);
+  assert.doesNotMatch(r.text, /مدير النظام/);
+
+  // Unpublish removes it everywhere
+  await articles.transition(chief, regA, 'unpublish');
+  assert.doesNotMatch((await v.get('/region/souss-massa')).text, /خبر يهم جهة سوس ماسة كاملة/);
+  assert.doesNotMatch((await v.get('/rss.xml')).text, /خبر يهم جهة سوس ماسة كاملة/);
+  assert.doesNotMatch((await v.get('/sitemap.xml')).text, new RegExp(`/news/${regA}-`));
+});

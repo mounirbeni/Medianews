@@ -1,0 +1,20 @@
+<%- include('partials/top') %>
+<div class="wrap page page--narrow">
+  <header class="page__head"><h1>النشرة البريدية</h1><p class="page__intro"><%= newsletterNote %></p></header>
+  <% if (settings.newsletter_enabled === '0') { %>
+    <div class="empty"><p>الاشتراك في النشرة متوقف حاليًا.</p></div>
+  <% } else { %>
+  <form action="/newsletter" method="post" class="form" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="hp" aria-hidden="true"><label>الموقع <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="field">
+      <label for="nlp-email">بريدك الإلكتروني <span aria-hidden="true">*</span></label>
+      <input id="nlp-email" type="email" name="email" required aria-required="true" value="<%= values.email || '' %>" autocomplete="email"<% if (error) { %> aria-invalid="true" aria-describedby="nlp-err"<% } %>>
+      <% if (error) { %><p class="field-error" id="nlp-err" role="alert"><%= error %></p><% } %>
+    </div>
+    <p class="muted small">سنرسل لك رسالة لتأكيد الاشتراك، ويمكنك إلغاؤه في أي وقت عبر الرابط الموجود في كل رسالة. <a href="/page/privacy">سياسة الخصوصية</a>.</p>
+    <button type="submit" class="btn">اشترك</button>
+  </form>
+  <% } %>
+</div>
+<%- include('partials/bottom') %>

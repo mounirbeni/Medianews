@@ -1,11 +1,13 @@
 'use strict';
 const config = require('../config');
 const articles = require('./articles');
+const cdn = require('../lib/cdn');
+const cache = require('../lib/cache');
 
 async function tick() {
   try {
     const n = await articles.runScheduler();
-    if (n) console.log(`[scheduler] published ${n} scheduled item(s)`);
+    if (n) { console.log(`[scheduler] published ${n} scheduled item(s)`); cache.clear(); await cdn.purge(); }
     return n;
   } catch (e) { console.error('[scheduler]', e); return 0; }
 }

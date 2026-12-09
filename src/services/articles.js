@@ -76,6 +76,7 @@ async function list(f = {}, { limit = 20, offset = 0, order } = {}) {
   }
   if (f.tagId) { where.push('a.id IN (SELECT article_id FROM article_tags WHERE tag_id = ?)'); params.push(f.tagId); }
   if (f.regionId) { where.push('(a.id IN (SELECT article_id FROM article_regions WHERE region_id = ?) OR a.id IN (SELECT ac.article_id FROM article_cities ac JOIN cities c ON c.id = ac.city_id WHERE c.region_id = ?))'); params.push(f.regionId, f.regionId); }
+  if (f.regionWide) { where.push('a.id IN (SELECT article_id FROM article_regions WHERE region_id = ?) AND a.id NOT IN (SELECT ac.article_id FROM article_cities ac JOIN cities c ON c.id = ac.city_id WHERE c.region_id = ?)'); params.push(f.regionWide, f.regionWide); }
   if (f.cityId) { where.push('a.id IN (SELECT article_id FROM article_cities WHERE city_id = ?)'); params.push(f.cityId); }
   if (f.authorId) { where.push('a.author_id = ?'); params.push(f.authorId); }
   if (f.types?.length) { where.push(`a.type IN (${q.in(f.types)})`); params.push(...f.types); }

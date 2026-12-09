@@ -7,10 +7,11 @@ const time = require('../lib/time');
 const { toInt, paginate, HttpError, stripHtml, truncate } = require('../lib/util');
 const { thumbUrl } = require('../lib/media');
 const config = require('../config');
+const { ROLES } = require('../lib/auth');
 const push = require('../services/push');
 const { memo } = require('../lib/cache');
 
-const mostRead = () => memo('mostRead', 300, () => articles.mostRead(5, 2));
+const mostRead = () => articles.mostRead(5, 2);
 
 const router = express.Router();
 const PER_PAGE = 15;
@@ -39,8 +40,22 @@ router.get('/', async (req, res) => {
     ],
   };
   res.locals.meta = { title: `${config.siteName} — ${s.site_tagline}`, description: s.site_description, canonical: '/', type: 'website', jsonld };
-  const [blocks, popular] = await Promise.all([site.homepage(), mostRead()]);
-  res.render('home', { blocks, popular });
+  const [blocks, popular] = await Promise.all([site.homepage(s.home_lead_mode), mostRead()]);
+  // Fixed reading order: lead story, latest, region picker, then the explainers/briefs/dossiers, then the rest
+  const take = (kind) => blocks.filter((b) => b.kind === kind);
+  const lead = (take('hero')[0]?.items || [])[0] || null;
+  const latest = take('latest')[0] || null;
+  if (latest) latest.items = latest.items.filter((a) => !lead || a.id !== lead.id).slice(0, 8);
+  const regionsBlock = take('regions')[0] || null;
+  if (regionsBlock) {
+    const withNews = await q.all(`SELECT DISTINCT r.id FROM regions r WHERE EXISTS (SELECT 1 FROM article_regions ar JOIN articles a ON a.id = ar.article_id AND a.status = 'published' WHERE ar.region_id = r.id)
+      OR EXISTS (SELECT 1 FROM article_cities ac JOIN cities c ON c.id = ac.city_id JOIN articles a ON a.id = ac.article_id AND a.status = 'published' WHERE c.region_id = r.id)`);
+    const ids = new Set(withNews.map((r) => r.id));
+    regionsBlock.regions = (regionsBlock.regions || []).filter((r) => ids.has(r.id));
+  }
+  const featured = ['minute', 'explain', 'dossiers'].flatMap(take);
+  const rest = blocks.filter((b) => !['hero', 'latest', 'regions', 'minute', 'explain', 'dossiers'].includes(b.kind));
+  res.render('home', { lead, latest, regionsBlock, featured, rest, popular });
 });
 
 // ---------- Latest ----------
@@ -55,7 +70,9 @@ router.get('/latest', async (req, res) => {
   }
   const { items, pg } = await pageList(req, f);
   res.locals.meta = { title: 'آخر الأخبار', description: 'آخر الأخبار المنشورة على MBNNEWS بترتيب النشر.', canonical: '/latest' };
-  res.render('list', { heading: 'آخر الأخبار', intro: null, items, pg, filters: { sections, section: req.query.section || '', date: req.query.date || '' }, rss: '/rss.xml' });
+  const filtered = Boolean(sec || f.from);
+  res.render('list', { heading: 'آخر الأخبار', intro: null, items, pg, filters: { sections, section: sec ? sec.slug : '', date: f.from ? req.query.date : '' }, rss: '/rss.xml',
+    emptyText: filtered ? 'لا توجد مواد تطابق هذه الفلاتر. جرّب قسمًا أو تاريخًا آخر، أو امسح الفلاتر.' : 'لم تُنشر أي مادة بعد.' });
 });
 
 // ---------- Section ----------
@@ -93,9 +110,13 @@ router.get('/region/:slug{/:city}', async (req, res, next) => {
     if (!city) return next(notFound('المدينة غير موجودة.'));
   }
   const { items, pg } = await pageList(req, city ? { cityId: city.id } : { regionId: region.id });
-  const heading = city ? `${city.name} — ${region.name}` : `جهة ${region.name}`;
-  res.locals.meta = { title: heading, description: `آخر أخبار ${heading}`, canonical: `/region/${region.slug}${city ? `/${city.slug}` : ''}` };
-  res.render('list', { heading, items, pg, regionPicker: { regions: await regionsWithCities(), region, city }, crumbs: [{ name: 'الجهات', url: '/regions' }] });
+  // On a city page, region-wide stories (not tied to any single city) are listed separately
+  const regionWide = city ? await articles.latest(6, { regionWide: region.id }) : [];
+  const heading = city ? `أخبار ${city.name}` : `جهة ${region.name}`;
+  res.locals.meta = { title: city ? `${city.name} — ${region.name}` : heading, description: `آخر أخبار ${city ? `${city.name} (${region.name})` : heading}`, canonical: `/region/${region.slug}${city ? `/${city.slug}` : ''}${pg.page > 1 ? `?page=${pg.page}` : ''}` };
+  res.render('list', { heading, items, pg, regionPicker: { regions: await regionsWithCities(), region, city }, regionWide,
+    emptyText: city ? `لم تُنشر بعد أخبار خاصة بمدينة ${city.name}.` : `لم تُنشر بعد أخبار عن جهة ${region.name}.`,
+    crumbs: city ? [{ name: 'الجهات', url: '/regions' }, { name: region.name, url: `/region/${region.slug}` }] : [{ name: 'الجهات', url: '/regions' }] });
 });
 
 // ---------- Article ----------
@@ -168,6 +189,7 @@ router.get('/media', async (req, res) => {
 router.get('/author/:slug', async (req, res, next) => {
   const au = await q.get('SELECT au.*, m.filename AS photo_file, m.variants AS photo_variants, m.alt AS photo_alt FROM authors au LEFT JOIN media m ON m.id = au.photo_id WHERE au.slug = ?', req.params.slug);
   if (!au) return next(notFound('الكاتب غير موجود.'));
+  if (Object.values(ROLES).some((r) => r.label === au.title)) au.title = null;
   const { items, pg } = await pageList(req, { authorId: au.id });
   res.locals.meta = { title: au.name, description: au.bio ? truncate(au.bio, 180) : `مقالات ${au.name} على MBNNEWS`, canonical: `/author/${au.slug}`, type: 'profile' };
   res.render('list', { heading: au.name, items, pg, author: au, showType: true });
@@ -266,7 +288,12 @@ router.get('/page/:slug', async (req, res, next) => {
   const p = await q.get('SELECT * FROM pages WHERE slug = ?', req.params.slug);
   if (!p) return next(notFound());
   res.locals.meta = { title: p.title, description: truncate(stripHtml(p.body), 180), canonical: `/page/${p.slug}` };
-  const authors = p.slug === 'editorial-team' ? await q.all('SELECT * FROM authors ORDER BY name') : null;
+  // Editorial team: only bylines with published work; internal role names are never shown
+  const roleLabels = new Set(Object.values(ROLES).map((r) => r.label));
+  const authors = p.slug === 'editorial-team'
+    ? (await q.all("SELECT au.* FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND a.status = 'published') ORDER BY au.name"))
+      .map((au) => ({ ...au, title: roleLabels.has(au.title) ? null : au.title }))
+    : null;
   res.render('page', { p, authors });
 });
 

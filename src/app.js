@@ -14,6 +14,7 @@ const articles = require('./services/articles');
 const { EMBED_HOSTS } = require('./lib/sanitize');
 const scheduler = require('./services/scheduler');
 const cache = require('./lib/cache');
+const cdn = require('./lib/cdn');
 const push = require('./services/push');
 
 function imgTag(m, { sizes = '(max-width: 768px) 100vw, 640px', eager = false, cls = '', alt } = {}) {
@@ -46,6 +47,9 @@ function createApp({ serverless = false } = {}) {
     },
     crossOriginEmbedderPolicy: false,
   }));
+
+  // Preview deployments must never be indexed
+  if (config.isPreview) app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 
   const staticOpts = { maxAge: config.isProd ? '7d' : 0 };
   app.use('/static', express.static(path.join(config.root, 'public'), staticOpts));
@@ -94,7 +98,11 @@ function createApp({ serverless = false } = {}) {
 
   // Any staff write may change menus, settings or breaking news: drop the in-process cache
   app.use((req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.path.startsWith('/admin')) res.on('finish', cache.clear);
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.path.startsWith('/admin')) {
+      cache.clear();
+      res.on('finish', cache.clear);
+      return cdn.purgeAfterWrite(req, res, next);
+    }
     next();
   });
 
@@ -102,6 +110,7 @@ function createApp({ serverless = false } = {}) {
   app.use((req, res, next) => {
     if ((req.method === 'GET' || req.method === 'HEAD') && !req.user && !req.query.ok && !/^\/(admin|newsletter|cron|offline)(\/|$)/.test(req.path)) {
       res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+      cdn.tag();
     }
     next();
   });
@@ -134,11 +143,13 @@ function createApp({ serverless = false } = {}) {
     L.flash = null;
     if (req.query.ok) L.flash = { type: 'ok', text: String(req.query.ok).slice(0, 200) };
     if (!req.path.startsWith('/admin') || /^\/admin\/articles\/\d+\/preview$/.test(req.path)) {
-      [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasDemo] = await Promise.all([
+      [L.settings, L.nav, L.headerLinks, L.footerLinks, L.footerPages, L.breaking, L.hasDemo, L.hasContent] = await Promise.all([
         site.settings(), site.sectionsTree({ menuOnly: true }), site.menu('header'), site.menu('footer'),
-        site.footerPages(), site.activeBreaking(), site.hasDemo(),
+        site.footerPages(), site.activeBreaking(), site.hasDemo(), site.hasContent(),
       ]);
       L.today = time.longDate(new Date());
+      const freq = (L.settings.newsletter_frequency || '').trim();
+      L.newsletterNote = freq ? `أبرز أخبار المغرب والعالم في بريدك، ${freq}.` : 'أبرز أخبار المغرب والعالم في بريدك، يرسلها فريق التحرير عند صدور ما يستحق المتابعة.';
     }
     next();
   });
@@ -174,7 +185,7 @@ function createApp({ serverless = false } = {}) {
     const view = req.path.startsWith('/admin') && req.user ? 'admin/error' : 'error';
     try {
       if (!res.locals.settings && view === 'error') {
-        res.locals.settings = await site.settings(); res.locals.nav = await site.sectionsTree({ menuOnly: true }); res.locals.headerLinks = []; res.locals.footerLinks = []; res.locals.footerPages = []; res.locals.breaking = []; res.locals.today = '';
+        res.locals.settings = await site.settings(); res.locals.nav = await site.sectionsTree({ menuOnly: true }); res.locals.headerLinks = []; res.locals.footerLinks = []; res.locals.footerPages = []; res.locals.breaking = []; res.locals.today = ''; res.locals.hasContent = false; res.locals.newsletterNote = '';
       }
       res.render(view, { status, message });
     } catch (e) {

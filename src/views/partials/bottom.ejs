@@ -1,13 +1,13 @@
 </main>
-<% if (settings.newsletter_enabled !== '0') { %>
+<% if (settings.newsletter_enabled !== '0' && path !== '/newsletter') { %>
 <section class="newsletter" aria-labelledby="nl-title">
   <div class="wrap newsletter__in">
-    <div><h2 id="nl-title">النشرة البريدية</h2><p>أهم أخبار المغرب والعالم في بريدك كل صباح.</p></div>
+    <div><h2 id="nl-title">النشرة البريدية</h2><p><%= newsletterNote %></p></div>
     <form action="/newsletter" method="post" class="newsletter__form">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="hp" aria-hidden="true"><label>الموقع <input name="website" tabindex="-1" autocomplete="off"></label></div>
       <label class="sr" for="nl-email">بريدك الإلكتروني</label>
-      <input id="nl-email" type="email" name="email" required placeholder="بريدك الإلكتروني" autocomplete="email">
+      <input id="nl-email" type="email" name="email" required aria-required="true" placeholder="بريدك الإلكتروني" autocomplete="email">
       <button type="submit" class="btn">اشترك</button>
     </form>
   </div>
@@ -16,7 +16,7 @@
 <footer class="footer">
   <div class="wrap footer__grid">
     <div>
-      <a class="logo logo--light" href="/"><span class="logo__mbn">MBN</span><span class="logo__news">NEWS</span></a>
+      <a class="logo logo--light" href="/" aria-label="MBNNEWS — الصفحة الرئيسية"><%- include('logo') %></a>
       <p><%= settings.site_tagline %></p>
       <p class="muted"><%= settings.address %><% if (settings.contact_email) { %> — <a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a><% } %></p>
       <ul class="social">
@@ -35,12 +35,7 @@
   </div>
   <div class="wrap footer__bottom">© <%= new Date().getFullYear() %> MBNNEWS — <%= settings.footer_note %></div>
 </footer>
-<% if (settings.cookie_banner === '1') { %>
-<div class="cookie" id="cookie" hidden role="dialog" aria-live="polite" aria-label="ملفات تعريف الارتباط">
-  <p>نستعمل ملفات تعريف ارتباط ضرورية فقط لتشغيل الموقع. <a href="/page/cookies">اعرف المزيد</a></p>
-  <button type="button" class="btn btn--small" id="cookie-ok">حسنًا</button>
-</div>
-<% } %>
+
 <nav class="appbar" aria-label="التنقل السريع">
   <a href="/" class="appbar__i<%= path === '/' ? ' is-on' : '' %>"<%- path === '/' ? ' aria-current="page"' : '' %>><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
   <a href="/latest" class="appbar__i<%= path === '/latest' ? ' is-on' : '' %>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><span>الجديد</span></a>

@@ -5,18 +5,21 @@ require('dotenv').config({ quiet: true });
 const root = path.resolve(__dirname, '..');
 const env = process.env.NODE_ENV || 'development';
 const resolve = (p, def) => path.resolve(root, p || def);
+// Vercel preview deployments use their own database and URL, never production data
+const isPreview = process.env.VERCEL_ENV === 'preview';
 
 const config = {
   root,
   env,
   isProd: env === 'production',
   isTest: env === 'test',
+  isPreview,
   port: Number(process.env.PORT) || 3000,
-  siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
+  siteUrl: ((isPreview && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.SITE_URL) || 'http://localhost:3000').replace(/\/+$/, ''),
   siteName: 'MBNNEWS',
   timezone: 'Africa/Casablanca',
   // PostgreSQL connection string (production, e.g. Neon). Without it, an embedded PostgreSQL (PGlite) is stored in DATABASE_PATH.
-  databaseUrl: process.env.DATABASE_URL || '',
+  databaseUrl: (isPreview ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL) || '',
   dbPath: resolve(process.env.DATABASE_PATH, './data/pgdata'),
   cronSecret: process.env.CRON_SECRET || '',
   uploadDir: resolve(process.env.UPLOAD_DIR, './uploads'),

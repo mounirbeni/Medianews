@@ -36,7 +36,7 @@ async function ask(rl, question) { return new Promise((r) => rl.question(questio
   }
   if (!await q.get('SELECT 1 FROM authors WHERE user_id = ?', id)) {
     let slug = slugify(name); let i = 1; while (await q.get('SELECT 1 FROM authors WHERE slug = ?', slug)) slug = `${slugify(name)}-${++i}`;
-    await q.run('INSERT INTO authors(name, slug, user_id, title) VALUES (?,?,?,?)', name, slug, id, ROLES[role].label);
+    await q.run('INSERT INTO authors(name, slug, user_id) VALUES (?,?,?)', name, slug, id);
   }
   console.log('سجّل الدخول عبر /admin/login');
   await db.close();

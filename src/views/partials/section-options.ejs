@@ -1,0 +1,6 @@
+<% sections.filter(function(s){ return !s.parent_id; }).forEach(function(p){ const kids = sections.filter(function(c){ return c.parent_id === p.id; }); %>
+  <% if (kids.length) { %><optgroup label="<%= p.name %>">
+    <option value="<%= p.slug %>"<% if (selected === p.slug) { %> selected<% } %>><%= p.name %> (كل الأقسام الفرعية)</option>
+    <% kids.forEach(function(c){ %><option value="<%= c.slug %>"<% if (selected === c.slug) { %> selected<% } %>><%= c.name %></option><% }) %>
+  </optgroup><% } else { %><option value="<%= p.slug %>"<% if (selected === p.slug) { %> selected<% } %>><%= p.name %></option><% } %>
+<% }) %>
