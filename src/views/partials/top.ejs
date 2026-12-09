@@ -23,7 +23,9 @@
 <% if (m.section) { %><meta property="article:section" content="<%= m.section %>"><% } %>
 <% (m.tags || []).forEach(function(t){ %><meta property="article:tag" content="<%= t %>"><% }) %>
 <link rel="alternate" type="application/rss+xml" title="MBNNEWS" href="/rss.xml">
-<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/static/img/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/static/img/brand/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#b3121f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
@@ -61,7 +63,7 @@
 <header class="masthead">
   <div class="wrap masthead__top">
     <span class="masthead__date"><%= today %></span>
-    <a class="logo" href="/" aria-label="MBNNEWS — الصفحة الرئيسية"><%- include('logo') %></a>
+    <a class="logo" href="/" aria-label="MBNNEWS — الصفحة الرئيسية"><img class="logo__img logo__img--light" src="/static/img/brand/logo-header.webp" alt="" width="775" height="112"><img class="logo__img logo__img--dark" src="/static/img/brand/logo-header-dark.webp" alt="" width="659" height="112"></a>
     <div class="masthead__tools">
       <form class="masthead__search" action="/search" method="get" role="search">
         <label class="sr" for="hq">ابحث في الموقع</label>

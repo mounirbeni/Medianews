@@ -431,3 +431,12 @@ figcaption{font-size:.85rem;color:var(--muted);padding-top:6px}
 .search-form__main .btn{flex:none}
 .regionpick__form .btn{flex:none;padding-inline:12px}
 @media (max-width:420px){.msg{padding:28px 14px}.regionpick__form{flex-wrap:wrap}.regionpick__form select{flex-basis:100%}}
+/* v4: brand logo images (light/dark header, footer) */
+.logo__img{height:42px;width:auto;max-width:100%;display:block}
+.logo__img--dark{display:none}
+:root[data-theme="dark"] .logo__img--light{display:none}
+:root[data-theme="dark"] .logo__img--dark{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo__img--light{display:none}:root:not([data-theme="light"]) .logo__img--dark{display:block}}
+.logo--footer .logo__img{height:40px}
+@media (max-width:760px){.logo__img{height:32px}}
+@media (max-width:420px){.logo__img{height:26px}}

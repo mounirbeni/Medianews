@@ -60,6 +60,7 @@ function createApp({ serverless = false } = {}) {
   // Progressive Web App: manifest + service worker at the root scope
   app.get('/manifest.webmanifest', (req, res) => res.type('application/manifest+json').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(config.root, 'public/manifest.webmanifest')));
   app.get('/sw.js', (req, res) => res.type('application/javascript').set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' }).sendFile(path.join(config.root, 'public/js/sw.js')));
+  app.get('/favicon.ico', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(config.root, 'public/img/brand/favicon.ico')));
   app.get('/apple-touch-icon.png', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(config.root, 'public/img/icons/apple-touch-icon.png')));
 
   // Uploaded files are stored in the database (media_files) and cached by browsers/CDN

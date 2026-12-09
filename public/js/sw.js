@@ -1,9 +1,9 @@
 /* MBNNEWS service worker: offline reading of visited pages + fast static assets */
 'use strict';
-var VERSION = 'v2';
+var VERSION = 'v3';
 var PAGES = 'mbn-pages-' + VERSION;
 var ASSETS = 'mbn-assets-' + VERSION;
-var PRECACHE = ['/offline', '/static/css/site.css', '/static/js/site.js', '/static/js/theme.js', '/static/img/favicon.svg', '/static/img/icons/icon-192.png',
+var PRECACHE = ['/offline', '/static/css/site.css', '/static/js/site.js', '/static/js/theme.js', '/static/img/brand/favicon-32.png', '/static/img/icons/icon-192.png',
   '/fonts/kufi/arabic-400.css', '/fonts/kufi/arabic-700.css', '/fonts/naskh/arabic-400.css', '/fonts/naskh/arabic-700.css'];
 
 self.addEventListener('install', function (e) {
