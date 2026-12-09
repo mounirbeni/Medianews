@@ -60,7 +60,7 @@ router.get('/sitemap.xml', async (req, res) => {
   }
   for (const au of await q.all(`SELECT slug FROM authors au WHERE EXISTS (SELECT 1 FROM articles a WHERE a.author_id = au.id AND ${pubStrict()})`)) add(`/author/${encodeURIComponent(au.slug)}`, null, 'weekly', '0.4');
   for (const t of await q.all(`SELECT DISTINCT t.slug FROM tags t JOIN article_tags at ON at.tag_id = t.id JOIN articles a ON a.id = at.article_id AND ${pubStrict()}`)) add(`/tag/${encodeURIComponent(t.slug)}`, null, 'weekly', '0.4');
-  for (const d of await q.all('SELECT slug, updated_at FROM dossiers WHERE published = 1')) add(`/dossier/${encodeURIComponent(d.slug)}`, d.updated_at, 'daily', '0.6');
+  for (const d of await q.all('SELECT slug, updated_at FROM dossiers WHERE published = 1 AND is_demo = 0')) add(`/dossier/${encodeURIComponent(d.slug)}`, d.updated_at, 'daily', '0.6');
   for (const p of await q.all('SELECT slug, updated_at FROM pages')) add(`/page/${encodeURIComponent(p.slug)}`, p.updated_at, 'monthly', '0.3');
   res.type('application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=600')
     .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`);

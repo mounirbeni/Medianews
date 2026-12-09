@@ -486,9 +486,9 @@ test('demo mode: seed is idempotent, hidden from visitors and feeds, visible to 
   const title = await q.val('SELECT title FROM articles WHERE slug = ?', slug);
   const url = (await q.get('SELECT id, slug FROM articles WHERE slug = ?', slug));
   const visitor = agent();
-  for (const p of ['/', '/latest', `/search?q=${encodeURIComponent('السدود')}`, '/rss.xml', '/sitemap.xml', '/news-sitemap.xml']) {
+  for (const p of ['/', '/latest', '/dossiers', `/search?q=${encodeURIComponent('السدود')}`, '/rss.xml', '/sitemap.xml', '/news-sitemap.xml']) {
     const res = await visitor.get(p);
-    assert.ok(!res.text.includes(slug) && !res.text.includes(title), `visitor sees demo on ${p}`);
+    assert.ok(!res.text.includes(slug) && !res.text.includes(title) && !res.text.includes('demo-water-crisis'), `visitor sees demo on ${p}`);
   }
   const art = await admin.get('/admin/demo');
   assert.equal(art.status, 200);
