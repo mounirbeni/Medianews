@@ -496,5 +496,5 @@ bdi.n,.ltr{direction:ltr;unicode-bidi:isolate}
   body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
   body>main{flex:1 0 auto}
   .appbar{padding-bottom:max(env(safe-area-inset-bottom),6px)}
-  .appbar::after{content:"";position:absolute;top:100%;left:0;right:0;height:120px;background:var(--surface)}
+  .appbar{bottom:calc(-1 * var(--bar-gap, 0px))}
 }

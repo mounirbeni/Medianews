@@ -255,6 +255,23 @@
   var fs = function () { body.classList.toggle('fs', Boolean(document.fullscreenElement || document.webkitFullscreenElement)); };
   document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
 
+  // iOS home-screen app bug (black-translucent + viewport-fit=cover): fixed bottom:0 sits above the real
+  // screen bottom by about the status-bar height. Measure the real gap and pull the bottom bar down by it.
+  var fixGap = function () {
+    var gap = 0;
+    if (standalone && /iPhone|iPad|iPod/.test(navigator.userAgent) && !body.classList.contains('kb-open')) {
+      var portrait = window.innerHeight >= window.innerWidth;
+      var sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+      gap = Math.round(sh - window.innerHeight);
+      if (gap < 0 || gap > 80) gap = 0;
+    }
+    root.style.setProperty('--bar-gap', gap + 'px');
+  };
+  fixGap();
+  window.addEventListener('resize', fixGap);
+  window.addEventListener('orientationchange', function () { setTimeout(fixGap, 300); });
+  window.addEventListener('pageshow', fixGap);
+
   // Keep scroll position (and filters, which live in the URL) when coming back from an article
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) { /* ignore */ }
   var key = 'mbn_scroll:' + location.pathname + location.search;
