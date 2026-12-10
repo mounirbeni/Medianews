@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ArticleCard from '@/components/ArticleCard';
+import CategoryRail from '@/components/CategoryRail';
 import Newsletter from '@/components/Newsletter';
 import { byCategory, featured, latest, listCategories, popular } from '@/lib/articles';
 import { articleUrl } from '@/lib/format';
@@ -16,6 +17,9 @@ export default async function Home() {
     await Promise.all(cats.map(async (c) => ({ c, items: (await byCategory(c.id, 4)) })))
   ).filter((s) => s.items.length >= 2);
 
+  const today = new Date();
+  const todayLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Casablanca' });
+
   if (!lead) {
     return (
       <div className="container-x py-24 text-center">
@@ -26,14 +30,27 @@ export default async function Home() {
   }
 
   return (
-    <div className="container-x space-y-16 pt-8 sm:pt-12">
-      <h1 className="sr-only">MBN News — technology, AI and digital news</h1>
+    <div className="container-x space-y-14 pt-5 sm:pt-8 lg:space-y-16">
+      <div className="space-y-4">
+        <h1 className="sr-only">MBN News — technology, AI and digital news</h1>
+        <div className="flex items-center justify-between gap-4 text-xs">
+          <p className="flex items-center gap-2.5 font-mono uppercase tracking-[0.16em] text-slate-400">
+            <span className="live-dot" aria-hidden />
+            <span className="text-primary-200">Live</span>
+            <span aria-hidden className="text-slate-600">/</span>
+            <time dateTime={today.toISOString()}>{todayLabel}</time>
+          </p>
+          <p className="hidden font-mono uppercase tracking-[0.16em] text-slate-500 sm:block">Tech · AI · Digital</p>
+        </div>
+        <CategoryRail />
+      </div>
 
       <section aria-labelledby="top-stories" className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
         <h2 id="top-stories" className="sr-only">Top stories</h2>
         <ArticleCard a={lead} variant="lead" priority />
         <div className="glass-card rounded-3xl px-5 sm:px-6">
-          {top.map((a) => <ArticleCard key={a.id} a={a} variant="row" />)}
+          <p className="eyebrow pt-5">Top stories</p>
+          {top.map((a) => <ArticleCard key={a.id} a={a} variant="mini" />)}
         </div>
       </section>
 
@@ -45,8 +62,11 @@ export default async function Home() {
               <h2 id="latest" className="text-2xl font-bold tracking-[-0.015em] text-white sm:text-3xl">Fresh from the newsroom</h2>
             </div>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="hidden gap-5 sm:grid sm:grid-cols-2 lg:grid-cols-4">
             {more.map((a) => <ArticleCard key={a.id} a={a} />)}
+          </div>
+          <div className="glass-card rounded-2xl px-4 sm:hidden">
+            {more.map((a) => <ArticleCard key={a.id} a={a} variant="mini" />)}
           </div>
         </section>
       )}
@@ -55,14 +75,20 @@ export default async function Home() {
         <div className="space-y-14">
           {sections.map(({ c, items }) => (
             <section key={c.id} aria-labelledby={`sec-${c.slug}`}>
-              <div className="mb-4 flex items-end justify-between gap-4 border-b border-white/[0.06] pb-3">
-                <h2 id={`sec-${c.slug}`} className="text-xl font-bold tracking-[-0.015em] text-white">
+              <div className="mb-5 flex items-end justify-between gap-4 border-b border-white/[0.06] pb-3">
+                <h2 id={`sec-${c.slug}`} className="flex items-center gap-3 text-xl font-bold tracking-[-0.015em] text-white sm:text-2xl">
+                  <span aria-hidden className="section-bar" />
                   <Link href={`/category/${c.slug}`} className="hover:text-primary-100">{c.name}</Link>
                 </h2>
-                <Link href={`/category/${c.slug}`} className="text-sm font-medium text-primary-200 hover:text-white">See all →</Link>
+                <Link href={`/category/${c.slug}`} className="group inline-flex items-center gap-1 rounded-full border border-white/[0.08] px-3 py-1 text-xs font-semibold text-primary-200 transition hover:border-primary-500/50 hover:text-white">
+                  See all <span aria-hidden className="transition group-hover:translate-x-0.5">→</span>
+                </Link>
               </div>
-              <div className="grid gap-x-8 sm:grid-cols-2">
-                {items.map((a) => <ArticleCard key={a.id} a={a} variant="row" />)}
+              <div className="grid gap-6 md:grid-cols-[1.05fr_1fr]">
+                <ArticleCard a={items[0]} />
+                <div className="-my-4">
+                  {items.slice(1).map((a) => <ArticleCard key={a.id} a={a} variant="mini" />)}
+                </div>
               </div>
             </section>
           ))}
@@ -70,7 +96,7 @@ export default async function Home() {
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <section aria-labelledby="trending" className="glass-card rounded-2xl p-6">
-            <h2 id="trending" className="eyebrow mb-5">Most read</h2>
+            <h2 id="trending" className="eyebrow mb-5 flex items-center gap-2"><span className="live-dot" aria-hidden /> Most read</h2>
             <ol className="space-y-5">
               {trending.map((a, i) => (
                 <li key={a.id} className="flex gap-4">

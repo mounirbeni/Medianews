@@ -7,7 +7,7 @@ export default function Cover({
 }: { id: number | null; alt: string; className?: string; priority?: boolean; label?: string | null }) {
   const src = coverUrl(id);
   return (
-    <div className={`relative overflow-hidden bg-surface-2 ${className}`}>
+    <div className={`cover-ph relative overflow-hidden ${className}`}>
       {src ? (
         <img
           src={src}

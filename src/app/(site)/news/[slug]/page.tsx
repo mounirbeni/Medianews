@@ -7,6 +7,7 @@ import ArticleCard from '@/components/ArticleCard';
 import Cover from '@/components/Cover';
 import SaveButton from '@/components/SaveButton';
 import ShareBar from '@/components/ShareBar';
+import ReadingProgress from '@/components/ReadingProgress';
 import { bumpViews, getPublished, related } from '@/lib/articles';
 import { SITE_NAME, SITE_URL, articleUrl, coverUrl, fmtDate } from '@/lib/format';
 
@@ -53,6 +54,7 @@ export default async function ArticlePage({ params }: Props) {
 
   return (
     <article className="pt-8 sm:pt-12">
+      <ReadingProgress />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <header className="container-x max-w-[860px] space-y-5">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-500">

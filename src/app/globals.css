@@ -139,3 +139,32 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 @media (max-width: 1023.98px) and (display-mode: standalone) {
   .app-shell { height: 100lvh; }
 }
+
+/* ── Design upgrade ─────────────────────────────────────────────────────── */
+.rail { scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { scroll-snap-align: start; }
+
+/* Branded placeholder behind covers while they load */
+.cover-ph {
+  background:
+    radial-gradient(circle at 75% 35%, rgba(124, 58, 237, 0.28), transparent 55%),
+    radial-gradient(circle at 10% 100%, rgba(59, 130, 246, 0.14), transparent 50%),
+    linear-gradient(135deg, #0f0a1c 0%, #120a24 50%, #0b0b12 100%);
+}
+.cover-ph::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.live-dot { position: relative; display: inline-block; height: 8px; width: 8px; border-radius: 9999px; background: #a855f7; }
+.live-dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; background: #a855f7;
+  animation: live-ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
+}
+@keyframes live-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+
+.section-bar { display: inline-block; height: 18px; width: 4px; border-radius: 4px; background: linear-gradient(180deg, #a855f7, #3b82f6); }
+
+/* Article drop-in: subtle lead paragraph */
+.prose-news > p:first-child { @apply text-[19px] leading-[1.7] text-slate-100; }
