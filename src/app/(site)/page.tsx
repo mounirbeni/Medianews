@@ -17,9 +17,6 @@ export default async function Home() {
     await Promise.all(cats.map(async (c) => ({ c, items: (await byCategory(c.id, 4)) })))
   ).filter((s) => s.items.length >= 2);
 
-  const today = new Date();
-  const todayLabel = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Casablanca' });
-
   if (!lead) {
     return (
       <div className="container-x py-24 text-center">
@@ -30,20 +27,9 @@ export default async function Home() {
   }
 
   return (
-    <div className="container-x space-y-14 pt-5 sm:pt-8 lg:space-y-16">
-      <div className="space-y-4">
-        <h1 className="sr-only">MBN News — technology, AI and digital news</h1>
-        <div className="flex items-center justify-between gap-4 text-xs">
-          <p className="flex items-center gap-2.5 font-mono uppercase tracking-[0.16em] text-slate-400">
-            <span className="live-dot" aria-hidden />
-            <span className="text-primary-200">Live</span>
-            <span aria-hidden className="text-slate-600">/</span>
-            <time dateTime={today.toISOString()}>{todayLabel}</time>
-          </p>
-          <p className="hidden font-mono uppercase tracking-[0.16em] text-slate-500 sm:block">Tech · AI · Digital</p>
-        </div>
-        <CategoryRail />
-      </div>
+    <div className="container-x flex flex-col gap-12 pt-5 sm:pt-8 lg:gap-16">
+      <h1 className="sr-only">MBN News — technology, AI and digital news</h1>
+      <div className="-mb-4 lg:hidden"><CategoryRail /></div>
 
       <section aria-labelledby="top-stories" className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
         <h2 id="top-stories" className="sr-only">Top stories</h2>
